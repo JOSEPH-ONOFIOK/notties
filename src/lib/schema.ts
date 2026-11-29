@@ -998,6 +998,45 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-11-29: missions for the new post, the 5k sign-up airdrop taken down, a 2-crate drop for every player,
+  // and a 10k timed mission: write a detailed post with your invite link and submit it for review.
+  const post9 = await q.query("insert into settings (key, value) values ('post9_missions_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (post9.rows.length) {
+    const post = "https://x.com/thenottiesworld/status/2127037306766819374";
+    await q.query("update tasks set active = false where id = 'airdrop_5k'");
+    for (const [id, title, description] of [
+      ["like_post9", "Like today's post", "Like our newest post on X."],
+      ["rt_post9", "Retweet today's post", "Retweet our newest post on X."],
+      ["comment_post9", "Comment on today's post", "Drop a comment on our newest post on X."],
+    ]) {
+      await q.query(
+        "insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at) values ($1,$2,$3,150,'once','link',$4,1,true, now(), now() + interval '12 hours') on conflict (id) do nothing",
+        [id, title, description, post],
+      );
+    }
+    await q.query(
+      `insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at, proof_hint)
+       values ('detailed_post_10k', 'Write a solid post about Notties: 10,000 $NOTTIES',
+               'Make a solid, detailed post on X about Notties Raid (the game, the Forge, Gang Wars, the free mint) and add your invite link from the Recruit page. Paste the link to your post below. We review every post: low-effort ones are rejected.',
+               10000, 'once', 'manual', null, 0, true, now(), now() + interval '24 hours', 'Link to your post on X')
+       on conflict (id) do nothing`,
+    );
+    // Crate drop: 2 crates for every active player, claimed from the Mailbox.
+    await q.query(
+      `insert into mail (user_id, kind, title, body, crates, idem_key)
+       select id, 'gift', '🎁 Crate drop: 2 free crates', 'A little drop from the team. Claim them here and open them on the Hunt page.', 2, 'bc:cratedrop1:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', 'New missions: 10,000 $NOTTIES for your best post', 'Write a solid, detailed post about Notties with your invite link and submit it in Missions for 10,000 $NOTTIES (24 hours). Also new: like, retweet and comment on our newest post, 150 $NOTTIES each (12 hours).', now(), 'bc:post9:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+    await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+      `🎁 CRATE DROP: every player just got 2 free crates. Claim them in your Mailbox.\n\n✍️ NEW 10K MISSION: write a solid, detailed post about Notties, add your invite link (Recruit page) and submit the link in Missions. 10,000 $NOTTIES for approved posts. 24 hours only.\n\nPlus like, retweet and comment on our newest post: 150 $NOTTIES each.\n${post}`,
+    ]);
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
