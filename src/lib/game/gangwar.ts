@@ -16,7 +16,7 @@ export type War = { id: string; starts_at: string; ends_at: string; airdrop: num
 export type Standing = { id: string; name: string; color: string; img: string; points: number; members: number };
 
 // Transfers and market moves just shift $NOTTIES between players; only earning counts.
-const EARNED = "p.delta > 0 and p.reason not in ('send_in','market_sale','bid_refund','admin','gangwar') and p.reason not like 'mail:send%'";
+const EARNED = "p.delta > 0 and p.reason not in ('send_in','market_sale','bid_refund','admin','gangwar','mail:gangwar_gift') and p.reason not like 'mail:send%'";
 
 export async function latestWar(): Promise<War | null> {
   return cached("war", 15_000, async () => {

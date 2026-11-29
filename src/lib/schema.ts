@@ -1037,6 +1037,45 @@ export async function SEED(q: Q) {
     ]);
   }
 
+  // Gang Wars #2 (2026-11-29). War #1 paid Team Robin automatically, but 35 of the 135 winners were bot-farm
+  // accounts suspended since. Their share goes to the real winners as a gift. Then a fresh 3-day war starts.
+  const war2 = await q.query("insert into settings (key, value) values ('gang_war2_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (war2.rows.length) {
+    const prev = (await q.query<{ id: string; airdrop: number; winner: string | null; rewarded: number }>("select id::text, airdrop, winner, rewarded from gang_wars where status = 'done' order by id desc limit 1")).rows[0];
+    if (prev?.winner && prev.rewarded > 0) {
+      const winners = (await q.query<{ id: string; bot: boolean; status: string }>(
+        "select u.id::text, u.bot, u.status from point_transactions p join users u on u.id = p.user_id where p.reason = 'gangwar' and p.ref_id = $1",
+        [prev.id],
+      )).rows;
+      const real = winners.filter((w) => w.status === "active" && !w.bot);
+      const share = Math.floor(prev.airdrop / prev.rewarded);
+      const gift = real.length ? Math.floor((share * (winners.length - real.length)) / real.length) : 0;
+      if (gift > 0) {
+        const name = { robin: "Team Robin", hood: "Team Hood", dild: "Team Dild", woody: "Team Woody" }[prev.winner] ?? "your gang";
+        await q.query(
+          `insert into mail (user_id, kind, title, body, points, reason, idem_key)
+           select id, 'gift', '🏆 Winner''s gift: +' || $2 || ' $NOTTIES', 'Thanks for fighting for ' || $3 || '. We removed the bots that grabbed part of the Gang Wars pool and split their share between the real winners. Claim it here.', $4, 'gangwar_gift', 'wargift:' || $5 || ':' || id
+             from users where id = any($1::bigint[]) on conflict (idem_key) do nothing`,
+          [real.map((w) => w.id), gift.toLocaleString("en-US"), name, gift, prev.id],
+        );
+      }
+    }
+    const nw = (await q.query<{ id: string }>(
+      "insert into gang_wars (starts_at, ends_at, airdrop, created_by) select now(), now() + interval '3 days', 500000, 'system' where not exists (select 1 from gang_wars where status = 'live') returning id::text",
+    )).rows[0];
+    if (nw) {
+      await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+        "⚔️ GANG WARS ARE BACK: ROUND 2!\nTeam Robin won round 1 and the winners got their prize: $NOTTIES + all 7 parts. The real winners also got a gift from the bots' share 🏆\nThe board is reset to zero. For the next 3 days every $NOTTIES you earn and every Lab Escape point counts for your gang.\nThe winning gang splits 500,000 $NOTTIES + everyone gets all 7 parts to assemble a Nottie. Bots are out, so it's real players only. Go!",
+      ]);
+      await q.query(
+        `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+         select id, 'system', '⚔️ Gang Wars round 2 has started', 'The board is reset to zero. For 3 days, every $NOTTIES you earn and every Lab Escape point counts for your gang. Winning gang splits 500,000 $NOTTIES + all 7 parts.', now(), 'bc:war:' || $1 || ':' || id
+           from users where status = 'active' on conflict (idem_key) do nothing`,
+        [nw.id],
+      );
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
