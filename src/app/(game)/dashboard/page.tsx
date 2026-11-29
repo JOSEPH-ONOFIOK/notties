@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { GamePreview } from "@/components/game/GamePreview";
 import Link from "next/link";
 import { TbArrowRight, TbStarFilled } from "react-icons/tb";
 import { Countdown } from "@/components/Countdown";
@@ -97,13 +98,18 @@ export default async function City({ searchParams }: { searchParams: Promise<{ w
         {showWar && war && <GangWarCard war={war} board={warBoard} myGang={p.faction} myPoints={warMine} refLink={refLink} />}
         <div className="space-y-4">
           {p.canPlay && (
-          <Link href="/play" className="card card-lime flex items-center gap-4 p-4 text-black transition hover:-translate-y-0.5 sm:p-5">
-            <span className="display grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-[3px] border-black bg-black text-2xl">🎮</span>
-            <div className="min-w-0 flex-1">
-              <div className="display text-2xl leading-tight">Play Lab Escape</div>
-              <div className="text-sm font-semibold text-black/70">Run from Vlad, grab goo: up to {settings.runner_daily_cap.toLocaleString()} $NOTTIES a day + {settings.runner_share_reward} for posting your score.</div>
+          <Link href="/play" className="card card-lime group flex flex-col gap-3 p-3 text-black transition hover:-translate-y-0.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+            <div className="relative shrink-0 overflow-hidden rounded-xl border-[3px] border-black bg-black sm:w-52">
+              <GamePreview gang={p.faction} />
+              <span className="display absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] tracking-widest text-accent">LIVE PREVIEW</span>
             </div>
-            <span className="btn shrink-0 border-black bg-black !min-h-[40px] !px-4 text-sm text-accent">Play</span>
+            <div className="flex min-w-0 flex-1 items-center gap-3 px-1 pb-1 sm:p-0">
+              <div className="min-w-0 flex-1">
+                <div className="display text-2xl leading-tight">Play Lab Escape</div>
+                <div className="text-sm font-semibold text-black/70">Run from Vlad, grab goo: up to {settings.runner_daily_cap.toLocaleString()} $NOTTIES a day + {settings.runner_share_reward} for posting your score.</div>
+              </div>
+              <span className="btn shrink-0 border-black bg-black !min-h-[40px] !px-4 text-sm text-accent">Play</span>
+            </div>
           </Link>
           )}
           {!p.canPlay && settings.runner_enabled === false && (
