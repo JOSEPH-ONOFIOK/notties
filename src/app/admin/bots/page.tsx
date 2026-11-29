@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { PageTitle, fmtDate } from "@/components/ui";
-import { botScores, BOT_SIGNALS, BOT_THRESHOLD } from "@/lib/game/admin";
+import { botScores, funnelCollectors, BOT_SIGNALS, BOT_THRESHOLD } from "@/lib/game/admin";
 
 export default async function Bots() {
-  const all = await botScores();
+  const [all, funnels] = await Promise.all([botScores(), funnelCollectors()]);
   const removed = all.filter((r) => r.bot).length;
   const rows = all.filter((r) => !r.bot);
   const bots = rows.filter((r) => r.score >= BOT_THRESHOLD);
@@ -33,6 +33,22 @@ export default async function Bots() {
             </li>
           ))}
         </ul>
+      </div>
+      <div className="card mb-6 p-5">
+        <div className="display text-xl">Funnels ({funnels.length})</div>
+        <p className="mt-1 text-sm text-muted">Players receiving $NOTTIES from 5+ new accounts (under 7 days old) that each sent away half or more of what they earned. The usual sign of a bot farm cashing out.</p>
+        {funnels.length === 0 ? <p className="mt-2 text-sm text-muted">None right now.</p> : (
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {funnels.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center gap-3 py-2">
+                <Link href={`/admin/players/${f.id}`} className="font-bold hover:text-accent">@{f.x_username}</Link>
+                <span className="text-muted">{f.senders} senders</span>
+                <span className="tabular-nums">{Number(f.total).toLocaleString()} $NOTTIES in</span>
+                {f.status !== "active" && <span className="text-xs text-error">{f.status}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="display mb-2 text-xl">Possible bots still active ({bots.length.toLocaleString()})</div>
       <div className="card overflow-x-auto">

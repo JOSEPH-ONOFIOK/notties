@@ -962,6 +962,42 @@ export async function SEED(q: Q) {
     ]);
   }
 
+  // Second bot farm (2026-11-29): @Ledinhluan2308 signed up 150+ scripted accounts that drained their airdrop and
+  // mission rewards to it. @GerrySandham invited all three farm leaders. Suspend them as bots and tell everyone.
+  const purge2 = await q.query("insert into settings (key, value) values ('bot_purge_v2', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (purge2.rows.length) {
+    const sus = await q.query<{ id: string }>(
+      `with farm as (
+         select id from users where x_username in ('Ledinhluan2308', 'GerrySandham')
+         union select id from users where referred_by = (select id from users where x_username = 'Ledinhluan2308')
+       ) update users set status = 'suspended', bot = true where id in (select id from farm) and status = 'active' returning id`,
+    );
+    const ids = sus.rows.map((r) => r.id);
+    if (ids.length) {
+      await q.query("update mint_eligibility set status = 'revoked' where user_id = any($1::bigint[])", [ids]);
+      await q.query("update referrals set status = 'held' where referrer_id = any($1::bigint[]) and status = 'pending'", [ids]);
+      await q.query("update risk_events set resolved = true where not resolved and user_id = any($1::bigint[])", [ids]);
+      await q.query("delete from feed where user_id = any($1::bigint[])", [ids]);
+      await q.query("insert into admin_actions (admin, action, target, detail) values ('system', 'bot_purge', 'Ledinhluan2308,GerrySandham', $1)", [JSON.stringify({ suspended: ids.length, ids })]);
+      await q.query(
+        `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+         select id, 'system', 'Your account is suspended', 'This account is part of a bot farm, so rewards are paused and it no longer counts in Gang Wars or the leaderboard. If you are a real player, message @thenottiesworld on X and we will review it.', now(), 'bc:botpurge2:sus:' || id
+           from users where id = any($1::bigint[]) on conflict (idem_key) do nothing`,
+        [ids],
+      );
+      const n = ids.length.toLocaleString("en-US");
+      await q.query(
+        `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+         select id, 'system', '🧹 ' || $1 || ' more bot accounts removed', 'We caught another bot farm and suspended ' || $1 || ' accounts. Their $NOTTIES and Gang Wars points no longer count, and they get no GTD. Thanks for playing fair!', now(), 'bc:botpurge2:' || id
+           from users where status = 'active' on conflict (idem_key) do nothing`,
+        [n],
+      );
+      await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+        `🧹 ANOTHER BOT FARM REMOVED\n${n} accounts that were farming rewards and funnelling them to one account are now suspended. No rewards, no GTD, no Gang Wars points.\nReal player caught by mistake? Message @thenottiesworld on X.`,
+      ]);
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

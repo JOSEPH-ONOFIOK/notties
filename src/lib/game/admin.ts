@@ -327,6 +327,8 @@ export const BOT_SIGNALS: Record<string, { pts: number; label: string }> = {
   new_x: { pts: 2, label: "X account under 14 days old at sign-up" },
   invite_burst: { pts: 2, label: "joined within 5 minutes of 4+ others from the same invite link" },
   farm_referrer: { pts: 1, label: "invited by someone whose recruits are mostly inactive" },
+  funnel_receiver: { pts: 3, label: "collects $NOTTIES from 5+ new accounts that each sent away most of what they earned" },
+  funnel_sender: { pts: 3, label: "new account that sent most of its earnings to a collector (above)" },
   default_handle: { pts: 1, label: "X-generated style handle (name + 6+ digits)" },
   no_avatar: { pts: 1, label: "default X profile picture" },
   never_back: { pts: 1, label: "never came back after the first 10 minutes" },
@@ -345,6 +347,16 @@ export async function botScores(): Promise<BotRow[]> {
                or exists (select 1 from runner_runs r where r.user_id = u.id and r.ended_at is not null)
                or u.claims > 0) as played
          from users u
+     ), earned as (
+       select user_id, sum(delta) as e from point_transactions where delta > 0 and reason <> 'send_in' group by user_id
+     ), drainers as (
+       -- Accounts under 7 days old that sent away half or more of everything they earned.
+       select p.user_id, p.ref_id::bigint as receiver
+         from point_transactions p join users s on s.id = p.user_id left join earned e on e.user_id = p.user_id
+        where p.reason = 'send_out' and p.ref_id ~ '^[0-9]+$' and p.created_at < s.created_at + interval '7 days'
+        group by p.user_id, p.ref_id, e.e having -sum(p.delta) >= 0.5 * greatest(coalesce(e.e, 0), 1)
+     ), collectors as (
+       select receiver from drainers group by receiver having count(distinct user_id) >= 5
      ), refs as (
        select u.referred_by as rid, count(*) as n, count(*) filter (where not a.played or u.last_seen_at < u.created_at + interval '10 minutes') as dead
          from users u join act a on a.id = u.id where u.referred_by is not null group by u.referred_by
@@ -357,6 +369,8 @@ export async function botScores(): Promise<BotRow[]> {
               case when u.referred_by is not null and (select count(*) from users o where o.referred_by = u.referred_by and o.id <> u.id
                      and o.created_at between u.created_at - interval '5 minutes' and u.created_at + interval '5 minutes') >= 4 then 'invite_burst' end,
               case when rf.n >= 5 and rf.dead::float / rf.n >= 0.7 then 'farm_referrer' end,
+              case when u.id in (select receiver from collectors) then 'funnel_receiver' end,
+              case when exists (select 1 from drainers d where d.user_id = u.id and d.receiver in (select receiver from collectors)) then 'funnel_sender' end,
               case when u.x_username ~ '^[A-Za-z_]+[0-9]{6,}$' then 'default_handle' end,
               case when u.avatar_url is null or u.avatar_url like '%default_profile%' then 'no_avatar' end,
               case when not a.played and u.last_seen_at < u.created_at + interval '10 minutes' then 'never_back' end,
@@ -370,4 +384,23 @@ export async function botScores(): Promise<BotRow[]> {
   return rows
     .map((r) => ({ ...r, score: r.signals.reduce((s, k) => s + (BOT_SIGNALS[k]?.pts ?? 0), 0) }))
     .sort((a, b) => b.score - a.score || a.id - b.id);
+}
+
+/** Players collecting $NOTTIES from 5+ fresh accounts that drained themselves into them (bot farm collectors). */
+export async function funnelCollectors() {
+  return (
+    await query<{ id: string; x_username: string; status: string; senders: number; total: string }>(
+      `with earned as (
+         select user_id, sum(delta) as e from point_transactions where delta > 0 and reason <> 'send_in' group by user_id
+       ), drainers as (
+         select p.user_id, p.ref_id::bigint as receiver, -sum(p.delta) as amt
+           from point_transactions p join users s on s.id = p.user_id left join earned e on e.user_id = p.user_id
+          where p.reason = 'send_out' and p.ref_id ~ '^[0-9]+$' and p.created_at < s.created_at + interval '7 days'
+          group by p.user_id, p.ref_id, e.e having -sum(p.delta) >= 0.5 * greatest(coalesce(e.e, 0), 1)
+       )
+       select u.id::text, u.x_username, u.status, count(distinct d.user_id)::int as senders, sum(d.amt)::text as total
+         from drainers d join users u on u.id = d.receiver where not u.bot
+        group by u.id having count(distinct d.user_id) >= 5 order by senders desc`,
+    )
+  ).rows;
 }
