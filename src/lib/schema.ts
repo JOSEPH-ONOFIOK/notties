@@ -1076,6 +1076,27 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-11-30: like + retweet + comment missions for the new post (12h timer), with a letter.
+  const post10 = await q.query("insert into settings (key, value) values ('post10_missions_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (post10.rows.length) {
+    const post = "https://x.com/thenottiesworld/status/2127377118376149469";
+    for (const [id, title, description] of [
+      ["like_post10", "Like today's post", "Like our newest post on X."],
+      ["rt_post10", "Retweet today's post", "Retweet our newest post on X."],
+      ["comment_post10", "Comment on today's post", "Drop a comment on our newest post on X."],
+    ]) {
+      await q.query(
+        "insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at) values ($1,$2,$3,150,'once','link',$4,1,true, now(), now() + interval '12 hours') on conflict (id) do nothing",
+        [id, title, description, post],
+      );
+    }
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', 'New timed missions are live', 'Like, retweet and comment on our newest post. 150 $NOTTIES each. Complete them quick before the 12 hour timer is up.', now(), 'bc:post10:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
