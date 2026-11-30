@@ -2,8 +2,8 @@ import Link from "next/link";
 import { PageTitle, fmtDateTime } from "@/components/ui";
 import { riskQueue } from "@/lib/game/admin";
 import { ResolveButton } from "@/components/admin/Controls";
-import { ReviewButtons } from "@/components/admin/More";
-import { pendingSubmissions } from "@/lib/game/tasks";
+import { ReviewAllButtons, ReviewButtons } from "@/components/admin/More";
+import { pendingByTask, pendingSubmissions } from "@/lib/game/tasks";
 
 const EXPLAIN: Record<string, string> = {
   early_claim: "Hit the claim endpoint before cooldown ended (the browser disables the button, so repeats mean scripting).",
@@ -17,25 +17,36 @@ const EXPLAIN: Record<string, string> = {
 };
 
 export default async function Risk() {
-  const [rows, subs] = await Promise.all([riskQueue(200), pendingSubmissions()]);
+  const [rows, subs, groups] = await Promise.all([riskQueue(200), pendingSubmissions(), pendingByTask()]);
+  const total = groups.reduce((n, g) => n + g.n, 0);
   return (
     <>
       <PageTitle kicker="Admin" title="Review queue" sub="Signals, not verdicts. Look at the player's history before suspending. Suspension pauses rewards and revokes GTD until restored." />
       <div className="card mb-6 p-5">
-        <div className="display text-xl">Mission proofs to review ({subs.length})</div>
-        {subs.length === 0 ? <p className="mt-2 text-sm text-muted">Nothing waiting.</p> : (
-          <ul className="mt-3 divide-y-2 divide-black/60">
-            {subs.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                <Link href={`/admin/players/${s.user_id}`} className="font-bold hover:text-accent">@{s.username}</Link>
-                <span className="text-muted">{s.title}</span>
-                {/^https?:\/\//.test(s.proof) ? <a href={s.proof} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-accent underline">{s.proof}</a> : <span className="min-w-0 flex-1 truncate">{s.proof}</span>}
-                <span className="text-xs text-muted">{fmtDateTime(s.created_at)}</span>
-                <ReviewButtons id={s.id} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="display text-xl">Mission proofs to review ({total})</div>
+        <p className="mt-1 text-sm text-muted">Players pasted a link to their post or comment. Open it, check it&apos;s real, then approve: the $NOTTIES go to their Mailbox. Rejected players get a note and can submit again.</p>
+        {total === 0 && <p className="mt-2 text-sm text-muted">Nothing waiting.</p>}
+        {groups.map((g) => (
+          <div key={g.task_id} className="mt-4 rounded-xl border-2 border-black/60 p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-bold">{g.title}</div>
+                <div className="text-xs text-muted">{g.n} waiting · {Number(g.points).toLocaleString()} $NOTTIES each</div>
+              </div>
+              <ReviewAllButtons taskId={g.task_id} count={g.n} title={g.title} />
+            </div>
+            <ul className="mt-2 divide-y-2 divide-black/60">
+              {subs.filter((s) => s.task_id === g.task_id).map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                  <Link href={`/admin/players/${s.user_id}`} className="font-bold hover:text-accent">@{s.username}</Link>
+                  {/^https?:\/\//.test(s.proof) ? <a href={s.proof} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-accent underline">{s.proof}</a> : <span className="min-w-0 flex-1 truncate">{s.proof}</span>}
+                  <span className="text-xs text-muted">{fmtDateTime(s.created_at)}</span>
+                  <ReviewButtons id={s.id} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
       <div className="display mb-2 text-xl">Flags</div>
       <div className="card divide-y divide-border">

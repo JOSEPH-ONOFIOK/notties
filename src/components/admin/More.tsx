@@ -212,6 +212,27 @@ export function ReviewButtons({ id }: { id: string }) {
   );
 }
 
+/** Approve or reject every pending proof for one mission (asks first). */
+export function ReviewAllButtons({ taskId, count, title }: { taskId: string; count: number; title: string }) {
+  const { act, busy, Msg } = useAct();
+  const go = async (approve: boolean) => {
+    if (!confirm(`${approve ? "Approve" : "Reject"} all ${count} pending proofs for "${title}"?${approve ? " Each player gets the reward in their Mailbox." : ""}`)) return;
+    const r = (await act({ action: "review_all", task_id: taskId, approve }, approve ? "Approved" : "Rejected")) as { done: number; failed: number } | null;
+    if (r?.failed) alert(`${r.done} done. ${r.failed} couldn't be approved (X account under 30 days, so they were rejected with a note).`);
+  };
+  return (
+    <div className="flex items-center gap-1.5">
+      <Msg />
+      <button className="btn btn-accent !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => go(true)}>
+        <TbCheck size={15} /> Approve all
+      </button>
+      <button className="btn btn-ghost !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => go(false)}>
+        <TbX size={15} /> Reject all
+      </button>
+    </div>
+  );
+}
+
 export function AllowlistForm() {
   const { act, busy, Msg, setMsg } = useAct();
   const [lines, setLines] = useState("");

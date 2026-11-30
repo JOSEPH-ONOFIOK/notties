@@ -1097,6 +1097,17 @@ export async function SEED(q: Q) {
     );
   }
 
+  // 2026-11-30: comment missions now need proof. Players paste the link to their comment, it shows Pending,
+  // and the $NOTTIES are released when an admin approves it in Admin → Review.
+  const proofComments = await q.query("insert into settings (key, value) values ('comment_proof_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (proofComments.rows.length) {
+    await q.query(
+      `update tasks set verify = 'manual', proof_hint = 'Link to your comment on X',
+              description = 'Drop a comment on our newest post on X, then paste the link to your comment and tap Verify. We check it and release your $NOTTIES.'
+        where id = 'comment_post10'`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

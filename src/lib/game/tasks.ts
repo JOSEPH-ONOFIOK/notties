@@ -70,8 +70,9 @@ export async function clickTask(userId: string, taskId: string) {
 export const MIN_X_AGE_DAYS = 30;
 
 /** Internal: award a task inside an existing transaction (used by wallet linking, trades, etc.). */
-export async function completeTask(q: Q, userId: string, taskId: string, settings: Settings, at = new Date()) {
-  const t = (await q.query<TaskRow>("select * from tasks where id = $1 and active", [taskId])).rows[0];
+export async function completeTask(q: Q, userId: string, taskId: string, settings: Settings, at = new Date(), reviewed = false) {
+  // An approved proof pays even if the mission has since ended or been switched off.
+  const t = (await q.query<TaskRow>(`select * from tasks where id = $1 ${reviewed ? "" : "and active"}`, [taskId])).rows[0];
   if (!t) throw new GameError("Task not available");
   // The airdrop (any mission worth 1,000+) needs an X account at least MIN_X_AGE_DAYS old, so fresh bot accounts can't farm it.
   const freshX = (await q.query("select 1 from users where id = $1 and x_created_at > now() - make_interval(days => $2)", [userId, MIN_X_AGE_DAYS])).rows.length > 0;
@@ -185,11 +186,27 @@ export async function reviewSubmission(admin: string, id: string, approve: boole
     if (!s || s.status !== "pending") throw new GameError("Nothing to review");
     await q.query("update task_submissions set status = $2, reviewed_by = $3, reviewed_at = now() where id = $1", [id, approve ? "approved" : "rejected", admin]);
     // Judged by when they submitted, so a slow review doesn't cost them the full reward.
-    if (approve) await completeTask(q, s.user_id, s.task_id, await getSettings(q), new Date(s.created_at));
-    else {
+    let tooNew = false;
+    if (approve) {
+      try {
+        await completeTask(q, s.user_id, s.task_id, await getSettings(q), new Date(s.created_at), true);
+      } catch (e) {
+        // Big rewards need an X account at least MIN_X_AGE_DAYS old: turn the approval into a rejection with the reason.
+        if (!(e instanceof GameError) || e.status !== 403) throw e;
+        tooNew = true;
+        await q.query("update task_submissions set status = 'rejected' where id = $1", [id]);
+      }
+    }
+    if (tooNew) {
+      const t = (await q.query<{ title: string }>("select title from tasks where id = $1", [s.task_id])).rows[0];
+      await sendMail(q, s.user_id, { kind: "review", title: `Not approved: ${t?.title ?? s.task_id}`, body: `Rewards this big need an X account at least ${MIN_X_AGE_DAYS} days old.`, idem: `review:${id}:${Date.now()}` });
+      return { approved: false };
+    }
+    if (!approve) {
       const t = (await q.query<{ title: string }>("select title from tasks where id = $1", [s.task_id])).rows[0];
       await sendMail(q, s.user_id, { kind: "review", title: `Not approved: ${t?.title ?? s.task_id}`, body: "The team couldn't verify your proof. Fix it and submit again on the Mission Board.", idem: `review:${id}:${Date.now()}` });
     }
+    return { approved: approve };
   });
 }
 
@@ -198,7 +215,31 @@ export async function pendingSubmissions() {
     await query<{ id: string; username: string; user_id: string; task_id: string; title: string; proof: string; created_at: string }>(
       `select s.id, u.x_username as username, s.user_id, s.task_id, t.title, s.proof, s.created_at
          from task_submissions s join users u on u.id = s.user_id join tasks t on t.id = s.task_id
-        where s.status = 'pending' order by s.id asc limit 100`,
+        where s.status = 'pending' order by s.id asc limit 500`,
     )
   ).rows;
+}
+
+/** Approve (or reject) every pending proof for one mission. Each runs on its own, so one bad row can't block the rest. */
+export async function reviewAll(admin: string, taskId: string, approve: boolean) {
+  const ids = (await query<{ id: string }>("select id::text from task_submissions where task_id = $1 and status = 'pending' order by id", [taskId])).rows;
+  let ok = 0;
+  let failed = 0;
+  for (const { id } of ids) {
+    try {
+      const r = await reviewSubmission(admin, id, approve);
+      if (!approve || r?.approved) ok++;
+      else failed++;
+    } catch {
+      failed++;
+    }
+  }
+  return { done: ok, failed };
+}
+
+/** Pending proofs per mission, for the review page header. */
+export async function pendingByTask() {
+  return (await query<{ task_id: string; title: string; points: number; n: number }>(
+    "select s.task_id, t.title, t.points, count(*)::int as n from task_submissions s join tasks t on t.id = s.task_id where s.status = 'pending' group by s.task_id, t.title, t.points order by n desc",
+  )).rows;
 }

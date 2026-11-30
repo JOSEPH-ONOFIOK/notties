@@ -142,8 +142,8 @@ export function TaskList({ tasks, suspended, streak, latePct }: { tasks: TaskIte
                 )}
                 <div className="flex gap-2">
                   <input value={proof[t.id] ?? ""} onChange={(e) => setProof((x) => ({ ...x, [t.id]: e.target.value }))} placeholder={t.proof_hint ?? "Link to your post"} className="!min-h-[40px] min-w-0 flex-1" />
-                  <button onClick={() => submit(t)} disabled={suspended || busy === t.id} className="btn btn-accent !min-h-[40px] !px-4 text-sm" aria-label="Submit proof">
-                    <TbSend size={16} />
+                  <button onClick={() => submit(t)} disabled={suspended || busy === t.id} className="btn btn-accent !min-h-[40px] !px-4 text-sm" aria-label="Verify">
+                    <TbSend size={16} /> Verify
                   </button>
                 </div>
               </div>
@@ -155,7 +155,7 @@ export function TaskList({ tasks, suspended, streak, latePct }: { tasks: TaskIte
           {done ? (
             <span className="display text-xs tracking-widest text-accent">{t.kind === "daily" ? "Done today" : "Done"}</span>
           ) : t.verify === "manual" ? (
-            subs[t.id] === "pending" && <span className="display rounded-full border-2 border-black bg-warn px-3 py-1 text-xs text-black">Under review</span>
+            subs[t.id] === "pending" && <span className="display rounded-full border-2 border-black bg-warn px-3 py-1 text-xs text-black">Pending</span>
           ) : (
             <>
               {needsLink && (
