@@ -96,25 +96,6 @@ function PostCard({ post, url }: { post: PostPreview; url: string }) {
   );
 }
 
-function CopyText({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="r98-btn shrink-0 !min-h-[30px] !px-2 !text-[17px]"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {}
-      }}
-    >
-      {done ? "Copied" : "Copy"}
-    </button>
-  );
-}
-
 function Row({ n, ok, locked, title, children }: { n: number; ok: boolean; locked: boolean; title: string; children?: React.ReactNode }) {
   return (
     <li className={`flex gap-3 ${locked ? "opacity-50" : ""}`}>
@@ -368,12 +349,12 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
         </div>
       </div>
 
-      {current && <Wizard key={current.id} c={current} board={board} setBoard={setBoard} handle={handle} onClose={close} />}
+      {current && <Wizard key={current.id} c={current} board={board} setBoard={setBoard} onClose={close} />}
     </div>
   );
 }
 
-function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board: Board; setBoard: (b: Board) => void; handle: string; onClose: () => void }) {
+function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; setBoard: (b: Board) => void; onClose: () => void }) {
   const p = board.progress;
   const sameCollab = p?.collab_id === c.id;
   const walletOk = sameCollab && !!p?.wallet;
@@ -394,11 +375,10 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
   }, [onClose]);
 
   const postId = /\/status(?:es)?\/(\d+)/.exec(board.claimPost)?.[1] ?? "";
-  const claimText = `I just claimed NOTTIES GTD FREE MINT for being a ${c.name} holder @thenottiesworld`;
   const postUrl = postId ? `https://x.com/thenottiesworld/status/${postId}` : PROFILE;
   const likeUrl = postId ? `https://x.com/intent/like?tweet_id=${postId}` : PROFILE;
   const repostUrl = postId ? `https://x.com/intent/retweet?tweet_id=${postId}` : PROFILE;
-  const commentUrl = `https://x.com/intent/post?text=${encodeURIComponent(claimText)}${postId ? `&in_reply_to=${postId}` : ""}`;
+  const commentUrl = postId ? `https://x.com/intent/post?in_reply_to=${postId}` : "https://x.com/intent/post";
 
   async function step(name: string, payload: Record<string, unknown>) {
     setBusy(name);
@@ -514,11 +494,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                     <a href={postUrl} target="_blank" rel="noreferrer" className="block truncate text-[18px] text-[#cdff00] underline">
                       {postUrl.replace("https://", "")}
                     </a>
-                    <div className="mt-2 text-[17px] text-[#b3baa3]">Comment this under the post:</div>
-                    <div className="r98-sunken mt-1 flex items-start gap-2 p-2">
-                      <span className="min-w-0 flex-1 text-[18px] text-[#f4f7eb]">{claimText}</span>
-                      <CopyText text={claimText} />
-                    </div>
+                    <div className="mt-2 text-[17px] text-[#b3baa3]">Write your own comment under the post, anything you like.</div>
                     <button className="r98-btn r98-go mt-2" onClick={() => openX(commentUrl)}>
                       ✎ Comment on X
                     </button>

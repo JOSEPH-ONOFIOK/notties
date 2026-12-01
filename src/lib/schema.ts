@@ -1193,6 +1193,13 @@ export async function SEED(q: Q) {
     );
   }
 
+  // 2026-12-01: quote missions no longer pre-fill a line. Players write their own quote; the link keeps only our post.
+  const ownWords = await q.query("insert into settings (key, value) values ('quote_own_words_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (ownWords.rows.length) {
+    await q.query("update tasks set link = regexp_replace(link, 'text=[^&]*&?', '') where link like 'https://x.com/intent/post?%text=%'");
+    await q.query("update tasks set description = 'Quote our post on X with your own words, then come back and claim.' where link like 'https://x.com/intent/post?url=%' and description ilike '%ready-made line%'");
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

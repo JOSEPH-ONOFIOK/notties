@@ -19,7 +19,7 @@ async function fetchPost(id: string): Promise<PublicPost | null> {
 }
 
 /**
- * The claim comment: their own post saying they claimed. Under the claim announcement when there is one
+ * The claim comment: their own post, written however they like. Under the claim announcement when there is one
  * (`announcementId`), otherwise any post of theirs that tags @thenottiesworld.
  */
 export async function verifyClaimComment(link: string, handle: string, announcementId: string): Promise<PostCheck> {
@@ -38,7 +38,6 @@ export async function verifyClaimComment(link: string, handle: string, announcem
   } else if (!new RegExp(`@(${US.join("|")})\\b`, "i").test(post.text)) {
     return { ok: false, error: "Your post needs to tag @thenottiesworld." };
   }
-  if (!/claim/i.test(post.text)) return { ok: false, error: "Your post needs to say you claimed your Notties spot." };
   return { ok: true, link: `https://x.com/${post.author}/status/${m[2]}` };
 }
 
