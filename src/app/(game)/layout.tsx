@@ -1,6 +1,7 @@
 import { FxLayer } from "@/components/FxLayer";
 import { Nav } from "@/components/Nav";
 import { currentPlayer } from "@/lib/player";
+import { adminIdentity } from "@/lib/game/admin";
 import { IntroStory } from "@/components/game/IntroStory";
 import { getSettings } from "@/lib/game/core";
 import { LiveBar } from "@/components/game/LiveBar";
@@ -12,12 +13,12 @@ import { readFeed } from "@/lib/game/feed";
 export const dynamic = "force-dynamic";
 
 export default async function GameLayout({ children }: { children: React.ReactNode }) {
-  const [player, settings, timeline, feed] = await Promise.all([currentPlayer(), getSettings(), eventTimeline(), readFeed(0, 20)]);
+  const [player, settings, timeline, feed, admin] = await Promise.all([currentPlayer(), getSettings(), eventTimeline(), readFeed(0, 20), adminIdentity()]);
 
   return (
     <div className="min-h-dvh pb-28 transition-[padding] duration-300 lg:pb-0 lg:pr-[var(--dock,0px)]">
       <div className="sticky top-0 z-40">
-        <Nav player={player} />
+        <Nav player={player} isAdmin={!!admin} />
         <LiveBar initial={timeline} feed={feed} />
       </div>
       <MusicPlayer />

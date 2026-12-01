@@ -45,7 +45,9 @@ const MORE = [
   { href: "/wiki", label: "Field Guide (how to play)" },
 ];
 
-export function Nav({ player }: { player: PlayerView }) {
+export function Nav({ player, isAdmin = false }: { player: PlayerView; isAdmin?: boolean }) {
+  // The Claim page is admins-only for now.
+  const hidden = (href: string) => href === "/claim" && !isAdmin;
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const lv = levelInfo(player.lifetimePoints);
@@ -78,7 +80,7 @@ export function Nav({ player }: { player: PlayerView }) {
 
           {/* desktop nav */}
           <nav className="ml-1 hidden items-center gap-1 lg:flex">
-            {MAIN.filter((m) => m.href !== "/chat").map((m) => {
+            {MAIN.filter((m) => m.href !== "/chat" && !hidden(m.href)).map((m) => {
               const active = path.startsWith(m.href);
               return (
                 <Link key={m.href} href={m.href} title={m.label} aria-label={m.label} onClick={() => sfx.click()} className={`display flex items-center gap-1.5 rounded-xl border-[3px] px-2.5 py-1.5 text-xs tracking-wider transition xl:px-3 xl:text-sm ${active ? "-translate-y-0.5 border-black bg-accent text-black shadow-[0_4px_0_#000]" : "border-transparent text-muted hover:-translate-y-0.5 hover:border-black hover:bg-raised hover:text-text hover:shadow-[0_4px_0_#000]"}`}>
@@ -142,7 +144,7 @@ export function Nav({ player }: { player: PlayerView }) {
                     <div className="mx-2 mb-2 h-2.5 overflow-hidden rounded-full border-2 border-black bg-black/60">
                       <div className="h-full bg-accent" style={{ width: `${lv.pct}%` }} />
                     </div>
-                    {MORE.map((m) => (
+                    {MORE.filter((m) => !hidden(m.href)).map((m) => (
                       <Link key={m.href} href={m.href} role="menuitem" onClick={() => setOpen(false)} className={`display block rounded-xl px-3 py-2.5 text-sm tracking-wide hover:bg-raised ${path === m.href ? "text-accent" : ""}`}>
                         {m.label}
                       </Link>
