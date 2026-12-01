@@ -64,7 +64,9 @@ type Step = { step: "wallet"; collab: string; wallet: string } | { step: "follow
 export async function collabStep(userId: string, handle: string, s: Step) {
   const done = (await query("select 1 from collab_claims where user_id = $1 and status <> 'rejected'", [userId])).rows.length > 0;
   if (done) throw new GameError("You already claimed your Notties spot.");
-  const p = (await query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId])).rows[0];
+  const row = (await query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId])).rows[0];
+  // A partner that's since been removed: their wallet step starts over.
+  const p = row && !byId(row.collab_id) ? { ...row, collab_id: null, wallet: null, comment_link: null } : row;
   const c = byId(s.step === "wallet" ? s.collab : p?.collab_id);
   const save = (patch: Partial<CollabProgress>) =>
     query(
@@ -113,7 +115,7 @@ export async function collabStep(userId: string, handle: string, s: Step) {
 
   // Every step done: check the wallet again and confirm the spot.
   const now = (await query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId])).rows[0];
-  if (now?.wallet && now.followed && now.liked && now.reposted && now.comment_link) await confirm(userId, now);
+  if (now?.wallet && byId(now.collab_id) && now.followed && now.liked && now.reposted && now.comment_link) await confirm(userId, now);
   return collabBoard(userId);
 }
 
