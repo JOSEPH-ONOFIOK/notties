@@ -4,7 +4,7 @@ import { CLAIM_POST, COLLAB_CHAINS, COLLABS } from "./config";
 import { requireActive } from "./core";
 import { nftBalance } from "./holdings";
 import { sendMail } from "./mail";
-import { verifyClaimComment } from "../xpost";
+import { postPreview, verifyClaimComment } from "../xpost";
 
 /**
  * Partner claims, the same flow as the Mochi site's MochiList:
@@ -34,16 +34,17 @@ async function counts(q?: Q) {
 
 /** Everything the Claim page needs: partners with spots left, this player's steps and their spot. */
 export async function collabBoard(userId: string) {
-  const [n, prog, mine] = await Promise.all([
+  const [n, prog, mine, post] = await Promise.all([
     counts(),
     query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId]),
     query<{ collab_id: string; wallet: string; status: string }>("select collab_id, wallet, status from collab_claims where user_id = $1 and status <> 'rejected' order by id desc limit 1", [userId]),
+    postPreview(ANNOUNCEMENT_ID),
   ]);
   const collabs: CollabView[] = COLLABS.map((c) => {
     const taken = Math.min(n[c.id] ?? 0, c.spots);
     return { ...c, taken, left: c.spots - taken };
   });
-  return { collabs, progress: prog.rows[0] ?? null, mine: (mine.rows[0] ?? null) as MyClaim, claimPost: CLAIM_POST };
+  return { collabs, progress: prog.rows[0] ?? null, mine: (mine.rows[0] ?? null) as MyClaim, claimPost: CLAIM_POST, post };
 }
 
 const downMsg = (c: Collab) => `We couldn't reach ${COLLAB_CHAINS[c.chain].name} just now. Try again in a minute.`;

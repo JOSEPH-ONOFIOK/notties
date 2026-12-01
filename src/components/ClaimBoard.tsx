@@ -5,12 +5,13 @@ import { Press_Start_2P, VT323 } from "next/font/google";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/sfx";
 import type { CollabProgress, CollabView, MyClaim } from "@/lib/game/collabs";
+import type { PostPreview } from "@/lib/xpost";
 import "@/app/(game)/claim/retro.css";
 
 const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"], variable: "--font-r98-pixel", display: "swap" });
 const body = VT323({ weight: "400", subsets: ["latin"], variable: "--font-r98-body", display: "swap" });
 
-type Board = { collabs: CollabView[]; progress: CollabProgress | null; mine: MyClaim; claimPost: string };
+type Board = { collabs: CollabView[]; progress: CollabProgress | null; mine: MyClaim; claimPost: string; post: PostPreview | null };
 
 const CHAIN: Record<string, string> = { ethereum: "ETH", robinhood: "RH CHAIN" };
 const FOLLOW = "https://x.com/intent/follow?screen_name=thenottiesworld";
@@ -65,6 +66,52 @@ function TitleBar({ children, onClose }: { children: React.ReactNode; onClose?: 
         )}
       </div>
     </div>
+  );
+}
+
+/** The announcement post, shown right in the step so players see what to like, repost and comment on. */
+function PostCard({ post, url }: { post: PostPreview; url: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="r98-sunken mt-2 block p-3 text-[#f4f7eb] hover:outline hover:outline-2 hover:outline-[#cdff00]">
+      <div className="flex items-center gap-2">
+        {post.avatar && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.avatar} alt="" width={36} height={36} className="h-9 w-9 rounded-full border-2 border-black" />
+        )}
+        <div className="min-w-0 flex-1 leading-none">
+          <div className="truncate text-[18px] font-bold">{post.name}</div>
+          <div className="truncate text-[16px] text-[#b3baa3]">@{post.handle}</div>
+        </div>
+        <span className="text-[20px]" aria-hidden>
+          𝕏
+        </span>
+      </div>
+      <p className="mt-2 whitespace-pre-line break-words text-[18px] leading-tight">{post.text}</p>
+      {post.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={post.image} alt="" className="mt-2 max-h-[260px] w-full border-2 border-black object-cover" />
+      )}
+      <div className="mt-2 text-[16px] text-[#cdff00]">Open on X ↗</div>
+    </a>
+  );
+}
+
+function CopyText({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="r98-btn shrink-0 !min-h-[30px] !px-2 !text-[17px]"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch {}
+      }}
+    >
+      {done ? "Copied" : "Copy"}
+    </button>
   );
 }
 
@@ -347,7 +394,8 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
   }, [onClose]);
 
   const postId = /\/status(?:es)?\/(\d+)/.exec(board.claimPost)?.[1] ?? "";
-  const claimText = `Just claimed my GTD free mint of @thenottiesworld as a ${c.name} holder 🟢\n\nSee you at mint`;
+  const claimText = `I just claimed NOTTIES GTD FREE MINT for being a ${c.name} holder @thenottiesworld`;
+  const postUrl = postId ? `https://x.com/thenottiesworld/status/${postId}` : PROFILE;
   const likeUrl = postId ? `https://x.com/intent/like?tweet_id=${postId}` : PROFILE;
   const repostUrl = postId ? `https://x.com/intent/retweet?tweet_id=${postId}` : PROFILE;
   const commentUrl = `https://x.com/intent/post?text=${encodeURIComponent(claimText)}${postId ? `&in_reply_to=${postId}` : ""}`;
@@ -420,8 +468,11 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                     <div className="mt-1 text-[17px] text-[#b3baa3]">{c.contract ? `We read the ${c.name} contract on ${c.chain === "robinhood" ? "Robinhood Chain" : "Ethereum"} to check you hold ${c.hold}.` : `We check ${c.name} wallets by hand once you finish.`}</div>
                   </Row>
                   <Row n={2} ok={followed} locked={!walletOk} title="Follow @thenottiesworld">
+                    <a href={PROFILE} target="_blank" rel="noreferrer" className="block truncate text-[18px] text-[#cdff00] underline">
+                      x.com/thenottiesworld
+                    </a>
                     <button
-                      className="r98-btn"
+                      className="r98-btn r98-go mt-2"
                       disabled={!!busy}
                       onClick={() => {
                         openX(FOLLOW);
@@ -431,8 +482,12 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                       Follow on X
                     </button>
                   </Row>
-                  <Row n={3} ok={liked && reposted} locked={!walletOk || !followed} title="Like and repost our post">
-                    <div className="flex flex-wrap gap-2">
+                  <Row n={3} ok={liked && reposted} locked={!walletOk || !followed} title="Like and repost the announcement post">
+                    <a href={postUrl} target="_blank" rel="noreferrer" className="block truncate text-[18px] text-[#cdff00] underline">
+                      {postUrl.replace("https://", "")}
+                    </a>
+                    {board.post && <PostCard post={board.post} url={postUrl} />}
+                    <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         className="r98-btn"
                         disabled={liked || !!busy}
@@ -455,13 +510,21 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                       </button>
                     </div>
                   </Row>
-                  <Row n={4} ok={commented} locked={!walletOk || !followed || !liked || !reposted} title={postId ? "Comment that you claimed" : "Post that you claimed"}>
-                    <button className="r98-btn" onClick={() => openX(commentUrl)}>
-                      ✎ {postId ? "Write the comment" : "Write the post"}
+                  <Row n={4} ok={commented} locked={!walletOk || !followed || !liked || !reposted} title="Comment on the post, then submit your comment link">
+                    <a href={postUrl} target="_blank" rel="noreferrer" className="block truncate text-[18px] text-[#cdff00] underline">
+                      {postUrl.replace("https://", "")}
+                    </a>
+                    <div className="mt-2 text-[17px] text-[#b3baa3]">Comment this under the post:</div>
+                    <div className="r98-sunken mt-1 flex items-start gap-2 p-2">
+                      <span className="min-w-0 flex-1 text-[18px] text-[#f4f7eb]">{claimText}</span>
+                      <CopyText text={claimText} />
+                    </div>
+                    <button className="r98-btn r98-go mt-2" onClick={() => openX(commentUrl)}>
+                      ✎ Comment on X
                     </button>
-                    <div className="mt-1 text-[17px] text-[#b3baa3]">{postId ? "Reply under our post" : `Post from @${handle} and tag @thenottiesworld`}, saying you claimed. Then paste the link:</div>
+                    <div className="mt-2 text-[17px] text-[#b3baa3]">Then paste the link to your comment:</div>
                     <form
-                      className="mt-2 flex flex-col gap-2 sm:flex-row"
+                      className="mt-1 flex flex-col gap-2 sm:flex-row"
                       onSubmit={(e) => {
                         e.preventDefault();
                         step("comment", { step: "comment", link });
@@ -469,7 +532,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                     >
                       <input className="r98-input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://x.com/you/status/…" spellCheck={false} autoComplete="off" />
                       <button className="r98-btn shrink-0" disabled={!link.trim() || !!busy}>
-                        {busy === "comment" ? "Checking…" : "Verify"}
+                        {busy === "comment" ? "Checking…" : "Submit"}
                       </button>
                     </form>
                   </Row>

@@ -41,3 +41,31 @@ export async function verifyClaimComment(link: string, handle: string, announcem
   if (!/claim/i.test(post.text)) return { ok: false, error: "Your post needs to say you claimed your Notties spot." };
   return { ok: true, link: `https://x.com/${post.author}/status/${m[2]}` };
 }
+
+export type PostPreview = { name: string; handle: string; avatar: string | null; text: string; image: string | null; created: string | null };
+
+/** A public post's text, author and first image, for showing it on the page. Cached for 10 minutes. */
+let previewCache: { id: string; at: number; data: PostPreview | null } | null = null;
+export async function postPreview(id: string): Promise<PostPreview | null> {
+  if (!id) return null;
+  if (previewCache && previewCache.id === id && Date.now() - previewCache.at < 600_000) return previewCache.data;
+  let data: PostPreview | null = null;
+  try {
+    const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${tokenFor(id)}`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+    const j = res.ok ? await res.json().catch(() => null) : null;
+    if (j?.user?.screen_name) {
+      const media = [...(j.mediaDetails ?? []), ...(j.photos ?? [])];
+      data = {
+        name: String(j.user.name ?? j.user.screen_name),
+        handle: String(j.user.screen_name),
+        avatar: j.user.profile_image_url_https ?? null,
+        // drop the trailing t.co link to the media itself
+        text: String(j.text ?? "").replace(/\s*https:\/\/t\.co\/\w+$/, ""),
+        image: media[0]?.media_url_https ?? media[0]?.url ?? null,
+        created: j.created_at ?? null,
+      };
+    }
+  } catch {}
+  previewCache = { id, at: Date.now(), data };
+  return data;
+}
