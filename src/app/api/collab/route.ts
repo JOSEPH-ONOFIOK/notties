@@ -1,11 +1,25 @@
 import { handler, json } from "@/lib/api";
 import { GameError } from "@/lib/db";
-import { claimCollab, collabBoard } from "@/lib/game/collabs";
+import { collabBoard, collabStep } from "@/lib/game/collabs";
 
-export const GET = handler({ name: "collab" }, async (user) => ({ collabs: await collabBoard(user.id) }));
+export const GET = handler({ name: "collab" }, async (user) => ({ board: await collabBoard(user.id) }));
 
-export const POST = handler({ name: "collab", limit: [10, 60_000] }, async (user, req) => {
-  const b = await json<{ collab?: string; wallet?: string }>(req);
-  if (!b.collab || !/^[a-z0-9-]{1,40}$/.test(b.collab)) throw new GameError("Bad partner");
-  return { result: await claimCollab(user.id, b.collab, String(b.wallet ?? "")) };
+// POST { step, ... }: wallet { collab, wallet } · follow · engage { action: like|repost } · comment { link } · claim
+export const POST = handler({ name: "collab", limit: [20, 60_000] }, async (user, req) => {
+  const b = await json<{ step?: string; collab?: string; wallet?: string; action?: string; link?: string }>(req);
+  switch (b.step) {
+    case "wallet":
+      if (!b.collab || !/^[a-z0-9-]{1,40}$/.test(b.collab)) throw new GameError("Bad partner");
+      return { board: await collabStep(user.id, user.x_username, { step: "wallet", collab: b.collab, wallet: String(b.wallet ?? "") }) };
+    case "follow":
+    case "claim":
+      return { board: await collabStep(user.id, user.x_username, { step: b.step }) };
+    case "engage":
+      if (b.action !== "like" && b.action !== "repost") throw new GameError("Unknown action");
+      return { board: await collabStep(user.id, user.x_username, { step: "engage", action: b.action }) };
+    case "comment":
+      return { board: await collabStep(user.id, user.x_username, { step: "comment", link: String(b.link ?? "") }) };
+    default:
+      throw new GameError("Unknown step");
+  }
 });

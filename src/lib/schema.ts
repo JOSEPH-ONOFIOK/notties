@@ -208,6 +208,17 @@ create table if not exists collab_claims (
 );
 create unique index if not exists collab_claims_wallet_idx on collab_claims (collab_id, lower(wallet)) where status <> 'rejected';
 create index if not exists collab_claims_status_idx on collab_claims (status, collab_id);
+-- Where each player is in the partner claim steps (wallet → follow → like + repost → comment).
+create table if not exists collab_progress (
+  user_id bigint primary key references users(id),
+  collab_id text,
+  wallet text,
+  followed boolean not null default false,
+  liked boolean not null default false,
+  reposted boolean not null default false,
+  comment_link text,
+  updated_at timestamptz not null default now()
+);
 
 alter table crate_claims add column if not exists source text not null default 'timer';
 alter table crate_claims add column if not exists event text;

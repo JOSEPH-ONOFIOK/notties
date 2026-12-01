@@ -195,20 +195,29 @@ export const ORIGINAL_FOUR = [
 export const TEASERS = ["202", "6", "248", "79", "329", "8", "221", "86"].map((n) => `/notties/${n}.webp`);
 
 /**
- * Partner communities on the Claim page. Holders of 1+ NFT from a partner collection can claim one of its
- * Notties allowlist spots (`spots` per partner). Approved claims are added to the allowlist as `collab-<id>`.
+ * Partner communities on the Claim page (the same flow as the Mochi site's MochiList). Holders of 1+ NFT from a
+ * partner collection can claim one Notties allowlist spot. With a `contract`, the wallet is checked on-chain
+ * (ERC-721 balanceOf) and the spot is confirmed instantly; without one, the team checks the wallet by hand.
+ * Approved spots go on the allowlist as `collab-<id>`. One spot per player.
  */
-export const COLLABS: { id: string; name: string; spots: number; hold: number; color: string }[] = [
-  { id: "wif-outlaws", name: "WIF Outlaws", spots: 70, hold: 1, color: "#ff8a3d" },
-  { id: "normies", name: "Normies", spots: 70, hold: 1, color: "#7ec8ff" },
-  { id: "enter-the-anime", name: "Enter The Anime", spots: 50, hold: 1, color: "#ff5fa2" },
-  { id: "syndicate", name: "Syndicate", spots: 50, hold: 1, color: "#a78bfa" },
-  { id: "funkari", name: "Funkari", spots: 40, hold: 1, color: "#ffd23f" },
-  { id: "ccff00", name: "CCFF00", spots: 120, hold: 1, color: "#ccff00" },
-  { id: "suited-ape-society", name: "Suited Ape Society", spots: 50, hold: 1, color: "#c9a26b" },
-  { id: "soul-club", name: "Soul Club (Digital Human)", spots: 70, hold: 1, color: "#5eead4" },
-  { id: "bloykz", name: "Bloykz", spots: 70, hold: 1, color: "#60a5fa" },
-  { id: "companion", name: "Companion", spots: 70, hold: 1, color: "#f472b6" },
+export type CollabChain = "ethereum" | "robinhood";
+export const COLLAB_CHAINS: Record<CollabChain, { name: string; explorer: string }> = {
+  ethereum: { name: "Ethereum", explorer: "https://etherscan.io/address/" },
+  robinhood: { name: "Robinhood Chain", explorer: "https://explorer.chain.robinhood.com/address/" },
+};
+export const COLLABS: { id: string; name: string; spots: number; hold: number; color: string; chain: CollabChain; contract: string; logo: string | null }[] = [
+  { id: "wif-outlaws", name: "WIF Outlaws", spots: 70, hold: 1, color: "#ff8a3d", chain: "robinhood", contract: "0x12a4c7659a4b7c4a2870b5167c4f8b014c7fa690", logo: "/collections/wif-outlaws.jpg" },
+  { id: "normies", name: "Normies", spots: 70, hold: 1, color: "#7ec8ff", chain: "ethereum", contract: "0x9eb6e2025b64f340691e424b7fe7022ffde12438", logo: "/collections/normies.jpg" },
+  { id: "enter-the-anime", name: "Enter The Anime", spots: 50, hold: 1, color: "#ff5fa2", chain: "ethereum", contract: "", logo: null },
+  { id: "syndicate", name: "Syndicate", spots: 50, hold: 1, color: "#a78bfa", chain: "ethereum", contract: "", logo: null },
+  { id: "funkari", name: "Funkari", spots: 40, hold: 1, color: "#ffd23f", chain: "ethereum", contract: "0x1fafd33d882e1c275c61066019a23c1999b5006e", logo: "/collections/funkari.jpg" },
+  { id: "ccff00", name: "CCFF00", spots: 120, hold: 1, color: "#ccff00", chain: "robinhood", contract: "0x505a22ffed8d37ebe580ffd98d2cdb0021189146", logo: "/collections/ccff00.svg" },
+  { id: "suited-ape-society", name: "Suited Ape Society", spots: 50, hold: 1, color: "#c9a26b", chain: "robinhood", contract: "0xe638f58c87258ece6c0eddc46f70327663635c69", logo: "/collections/suited-ape-society.avif" },
+  { id: "soul-club", name: "Soul Club", spots: 70, hold: 1, color: "#5eead4", chain: "robinhood", contract: "0xd6889961584a42dc5d8196bd82a4c6d0f2b684c5", logo: "/collections/soul-club.jpg" },
+  { id: "blokyz", name: "Blokyz", spots: 70, hold: 1, color: "#60a5fa", chain: "ethereum", contract: "0x86ffb7988913e85a5a07d459a5165ab1273cfe62", logo: "/collections/blokyz.jpg" },
+  { id: "companion", name: "Companion", spots: 70, hold: 1, color: "#f472b6", chain: "ethereum", contract: "", logo: null },
 ];
 /** Blurred "coming soon" partner cards after the live ones. */
 export const COLLABS_COMING_SOON = 5;
+/** The claim announcement players like, repost and comment on. Empty: the profile, and any post tagging us counts. */
+export const CLAIM_POST = "";
