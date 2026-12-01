@@ -1134,6 +1134,13 @@ export async function SEED(q: Q) {
     );
   }
 
+  // 2026-12-01: @xmartsol joins the admin team as a moderator (review proofs and claims, missions, suspensions).
+  const xmart = await q.query("insert into settings (key, value) values ('admin_xmartsol_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (xmart.rows.length) {
+    await q.query("insert into admins (x_username, role, added_by) values ('xmartsol', 'moderator', 'system') on conflict (x_username) do nothing");
+    await q.query("insert into admin_actions (admin, action, target, detail) values ('system', 'set_admin_role', 'xmartsol', $1)", [JSON.stringify({ role: "moderator" })]);
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
