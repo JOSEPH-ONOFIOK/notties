@@ -13,7 +13,7 @@ import { Coin } from "./game/Coin";
 import { CountUp } from "./game/CountUp";
 import { SoundToggle } from "./game/SoundToggle";
 import { useMounted } from "./useMounted";
-import { TbArrowsExchange, TbBox, TbClipboardCheck, TbFlame, TbFlask2, TbMap2, TbMenu2, TbPhoto, TbPlayerPlayFilled, TbLogout, TbExternalLink, TbMail, TbX, TbCoin, TbBuildingStore, TbUserCircle, TbMessages } from "react-icons/tb";
+import { TbArrowsExchange, TbBox, TbClipboardCheck, TbFlame, TbFlask2, TbMap2, TbMenu2, TbPhoto, TbPlayerPlayFilled, TbLogout, TbExternalLink, TbMail, TbX, TbCoin, TbBuildingStore, TbUserCircle, TbMessages, TbGift } from "react-icons/tb";
 import { BRAND, FACTIONS } from "@/lib/game/config";
 import type { IconType } from "react-icons";
 import { replayIntro } from "./game/IntroStory";
@@ -27,8 +27,10 @@ const MAIN: { href: string; label: string; icon: IconType }[] = [
   { href: "/tasks", label: "Missions", icon: TbCoin },
   { href: "/chat", label: "Chat", icon: TbMessages },
   { href: "/profile", label: "Profile", icon: TbUserCircle },
+  { href: "/claim", label: "Claim", icon: TbGift },
 ];
 const MORE = [
+  { href: "/claim", label: "🎁 Claim (partner spots)" },
   { href: "/play", label: "🎮 Lab Escape (game)" },
   { href: "/trade", label: "Market" },
   { href: "/chat", label: "Announcements & chat" },

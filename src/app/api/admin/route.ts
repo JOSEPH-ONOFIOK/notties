@@ -4,6 +4,7 @@ import { addAllowlist, adjustPlayer, adminIdentity, audit, can, exportEligibilit
 import { setSetting } from "@/lib/game/core";
 import { createEvent, deleteEvent } from "@/lib/game/events";
 import { reviewAll, reviewSubmission } from "@/lib/game/tasks";
+import { reviewAllCollab, reviewCollabClaim } from "@/lib/game/collabs";
 import { DEFAULT_SETTINGS, type EventEffects, type Settings } from "@/lib/game/config";
 
 const deny = (msg = "Not an admin") => NextResponse.json({ ok: false, error: msg }, { status: 403 });
@@ -59,6 +60,8 @@ type Body =
   | { action: "war_end" }
   | { action: "review"; id: string; approve: boolean }
   | { action: "review_all"; task_id: string; approve: boolean }
+  | { action: "collab_review"; id: string; approve: boolean }
+  | { action: "collab_review_all"; collab: string; approve: boolean }
   | { action: "adjust"; userId: string; points?: number; type?: string; qty?: number; reason: string }
   | { action: "event"; name: string; kind: string; effects: EventEffects; starts_at: string; ends_at: string }
   | { action: "event_delete"; id: string }
@@ -77,6 +80,8 @@ const NEED: Record<Body["action"], Role> = {
   war_end: "owner",
   review: "moderator",
   review_all: "moderator",
+  collab_review: "moderator",
+  collab_review_all: "moderator",
   adjust: "moderator",
   event: "owner",
   event_delete: "owner",
@@ -136,6 +141,15 @@ export async function POST(req: Request) {
         await reviewSubmission(by, String(b.id), !!b.approve);
         await audit(by, b.approve ? "approve_submission" : "reject_submission", String(b.id));
         break;
+      case "collab_review":
+        await reviewCollabClaim(by, String(b.id), !!b.approve);
+        await audit(by, b.approve ? "approve_collab" : "reject_collab", String(b.id));
+        break;
+      case "collab_review_all": {
+        const r = await reviewAllCollab(by, String(b.collab), !!b.approve);
+        await audit(by, b.approve ? "approve_all_collab" : "reject_all_collab", String(b.collab), r);
+        return NextResponse.json({ ok: true, result: r });
+      }
       case "review_all": {
         const r = await reviewAll(by, String(b.task_id), !!b.approve);
         await audit(by, b.approve ? "approve_all_submissions" : "reject_all_submissions", String(b.task_id), r);

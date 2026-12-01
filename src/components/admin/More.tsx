@@ -233,6 +233,41 @@ export function ReviewAllButtons({ taskId, count, title }: { taskId: string; cou
   );
 }
 
+/** One partner claim: approve (adds to allowlist) or reject. */
+export function CollabButtons({ id }: { id: string }) {
+  const { act, busy } = useAct();
+  return (
+    <div className="flex gap-1.5">
+      <button className="btn btn-accent !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => act({ action: "collab_review", id, approve: true })} aria-label="Approve">
+        <TbCheck size={15} />
+      </button>
+      <button className="btn btn-ghost !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => act({ action: "collab_review", id, approve: false })} aria-label="Reject">
+        <TbX size={15} />
+      </button>
+    </div>
+  );
+}
+
+/** Approve or reject every pending claim for one partner (asks first). */
+export function CollabAllButtons({ collab, count, name }: { collab: string; count: number; name: string }) {
+  const { act, busy, Msg } = useAct();
+  const go = async (approve: boolean) => {
+    if (!confirm(`${approve ? "Approve" : "Reject"} all ${count} pending ${name} claims?${approve ? " Their wallets go on the allowlist." : ""}`)) return;
+    await act({ action: "collab_review_all", collab, approve }, approve ? "Approved" : "Rejected");
+  };
+  return (
+    <div className="flex items-center gap-1.5">
+      <Msg />
+      <button className="btn btn-accent !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => go(true)}>
+        <TbCheck size={15} /> Approve all
+      </button>
+      <button className="btn btn-ghost !min-h-[34px] !px-3 text-xs" disabled={busy} onClick={() => go(false)}>
+        <TbX size={15} /> Reject all
+      </button>
+    </div>
+  );
+}
+
 export function AllowlistForm() {
   const { act, busy, Msg, setMsg } = useAct();
   const [lines, setLines] = useState("");

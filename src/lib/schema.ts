@@ -194,6 +194,21 @@ alter table users add column if not exists x_created_at timestamptz;
 -- Bot-farm accounts: suspended and hidden from admin lists, counts and exports.
 alter table users add column if not exists bot boolean not null default false;
 
+-- Partner allowlist claims (Claim page): one per player per partner, one wallet per partner.
+create table if not exists collab_claims (
+  id bigserial primary key,
+  user_id bigint not null references users(id),
+  collab_id text not null,
+  wallet text not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by text,
+  unique (user_id, collab_id)
+);
+create unique index if not exists collab_claims_wallet_idx on collab_claims (collab_id, lower(wallet)) where status <> 'rejected';
+create index if not exists collab_claims_status_idx on collab_claims (status, collab_id);
+
 alter table crate_claims add column if not exists source text not null default 'timer';
 alter table crate_claims add column if not exists event text;
 

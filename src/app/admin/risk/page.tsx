@@ -2,7 +2,9 @@ import Link from "next/link";
 import { PageTitle, fmtDateTime } from "@/components/ui";
 import { riskQueue } from "@/lib/game/admin";
 import { ResolveButton } from "@/components/admin/Controls";
-import { ReviewAllButtons, ReviewButtons } from "@/components/admin/More";
+import { CollabAllButtons, CollabButtons, ReviewAllButtons, ReviewButtons } from "@/components/admin/More";
+import { pendingCollabClaims } from "@/lib/game/collabs";
+import { COLLABS } from "@/lib/game/config";
 import { pendingByTask, pendingSubmissions } from "@/lib/game/tasks";
 
 const EXPLAIN: Record<string, string> = {
@@ -17,7 +19,7 @@ const EXPLAIN: Record<string, string> = {
 };
 
 export default async function Risk() {
-  const [rows, subs, groups] = await Promise.all([riskQueue(200), pendingSubmissions(), pendingByTask()]);
+  const [rows, subs, groups, collab] = await Promise.all([riskQueue(200), pendingSubmissions(), pendingByTask(), pendingCollabClaims()]);
   const total = groups.reduce((n, g) => n + g.n, 0);
   return (
     <>
@@ -47,6 +49,38 @@ export default async function Risk() {
             </ul>
           </div>
         ))}
+      </div>
+      <div className="card mb-6 p-5">
+        <div className="display text-xl">Partner claims ({collab.rows.length})</div>
+        <p className="mt-1 text-sm text-muted">Players claiming a partner spot on the Claim page. Check the wallet holds the partner NFT (open it on the explorer), then approve: the wallet goes on the allowlist as collab-&lt;partner&gt; and the player gets a letter.</p>
+        {COLLABS.map((c) => {
+          const t = collab.totals.find((x) => x.collab_id === c.id);
+          const list = collab.rows.filter((r) => r.collab_id === c.id);
+          if (!t) return null;
+          return (
+            <div key={c.id} className="mt-4 rounded-xl border-2 border-black/60 p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold">{c.name}</div>
+                  <div className="text-xs text-muted">{t.pending} waiting · {t.approved} / {c.spots} approved</div>
+                </div>
+                {list.length > 0 && <CollabAllButtons collab={c.id} count={list.length} name={c.name} />}
+              </div>
+              {list.length > 0 && (
+                <ul className="mt-2 divide-y-2 divide-black/60">
+                  {list.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                      <Link href={`/admin/players/${r.user_id}`} className="font-bold hover:text-accent">@{r.username}</Link>
+                      <a href={`https://etherscan.io/address/${r.wallet}#nfttransfers`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-xs text-accent underline">{r.wallet}</a>
+                      <span className="text-xs text-muted">{fmtDateTime(r.created_at)}</span>
+                      <CollabButtons id={r.id} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </div>
       <div className="display mb-2 text-xl">Flags</div>
       <div className="card divide-y divide-border">

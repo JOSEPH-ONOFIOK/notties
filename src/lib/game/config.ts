@@ -193,3 +193,22 @@ export const ORIGINAL_FOUR = [
 ];
 
 export const TEASERS = ["202", "6", "248", "79", "329", "8", "221", "86"].map((n) => `/notties/${n}.webp`);
+
+/**
+ * Partner communities on the Claim page. Holders of 1+ NFT from a partner collection can claim one of its
+ * Notties allowlist spots (`spots` per partner). Approved claims are added to the allowlist as `collab-<id>`.
+ */
+export const COLLABS: { id: string; name: string; spots: number; hold: number; color: string }[] = [
+  { id: "wif-outlaws", name: "WIF Outlaws", spots: 70, hold: 1, color: "#ff8a3d" },
+  { id: "normies", name: "Normies", spots: 70, hold: 1, color: "#7ec8ff" },
+  { id: "enter-the-anime", name: "Enter The Anime", spots: 50, hold: 1, color: "#ff5fa2" },
+  { id: "syndicate", name: "Syndicate", spots: 50, hold: 1, color: "#a78bfa" },
+  { id: "funkari", name: "Funkari", spots: 40, hold: 1, color: "#ffd23f" },
+  { id: "ccff00", name: "CCFF00", spots: 120, hold: 1, color: "#ccff00" },
+  { id: "suited-ape-society", name: "Suited Ape Society", spots: 50, hold: 1, color: "#c9a26b" },
+  { id: "soul-club", name: "Soul Club (Digital Human)", spots: 70, hold: 1, color: "#5eead4" },
+  { id: "bloykz", name: "Bloykz", spots: 70, hold: 1, color: "#60a5fa" },
+  { id: "companion", name: "Companion", spots: 70, hold: 1, color: "#f472b6" },
+];
+/** Blurred "coming soon" partner cards after the live ones. */
+export const COLLABS_COMING_SOON = 5;
