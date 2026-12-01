@@ -29,6 +29,9 @@ const MAIN: { href: string; label: string; icon: IconType }[] = [
   { href: "/profile", label: "Profile", icon: TbUserCircle },
   { href: "/claim", label: "Claim", icon: TbGift },
 ];
+/** Menu links only admins see (add a path here to hide a page while it is being built). */
+const ADMIN_ONLY = new Set<string>();
+
 const MORE = [
   { href: "/claim", label: "🎁 Claim (partner spots)" },
   { href: "/play", label: "🎮 Lab Escape (game)" },
@@ -46,8 +49,7 @@ const MORE = [
 ];
 
 export function Nav({ player, isAdmin = false }: { player: PlayerView; isAdmin?: boolean }) {
-  // The Claim page is admins-only for now.
-  const hidden = (href: string) => href === "/claim" && !isAdmin;
+  const hidden = (href: string) => ADMIN_ONLY.has(href) && !isAdmin;
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const lv = levelInfo(player.lifetimePoints);

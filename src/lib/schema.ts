@@ -1158,6 +1158,19 @@ export async function SEED(q: Q) {
     await q.query("update allowlist_entries set phase = 1 where category like 'collab-%'");
   }
 
+  // 2026-12-01: partner claims open to everyone. Announcement + letter.
+  const claimOpen = await q.query("insert into settings (key, value) values ('claim_open_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (claimOpen.rows.length) {
+    await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+      "🎁 PARTNER GTD CLAIMS ARE OPEN\nHold NFTs from WIF Outlaws, Normies, Enter The Anime, Syndicate, CCFF00, Suited Ape Society, Soul Club, Blokyz or Companions? Claim a GTD free Notties mint on the new Claim page.\nCheck your wallet, follow, like + repost, comment, done. One per holder, first come first served.\nWe're not affiliated with these projects, we're just giving out spots to their holders.",
+    ]);
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', '🎁 Partner GTD claims are open', 'Hold NFTs from one of our partner communities? Open the Claim page in the menu and claim a GTD free Notties mint. One per holder, first come first served.', now(), 'bc:claimopen:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
