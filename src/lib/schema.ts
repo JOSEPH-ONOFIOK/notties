@@ -1141,6 +1141,23 @@ export async function SEED(q: Q) {
     await q.query("insert into admin_actions (admin, action, target, detail) values ('system', 'set_admin_role', 'xmartsol', $1)", [JSON.stringify({ role: "moderator" })]);
   }
 
+  // 2026-12-01: reset the partner claims made before launch (the Claim page isn't public yet) and move any
+  // partner allowlist rows to phase 1: partner spots are GTD free mints, not whitelist.
+  const collabReset = await q.query("insert into settings (key, value) values ('collab_reset_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (collabReset.rows.length) {
+    const gone = await q.query<{ user_id: string; wallet: string; collab_id: string }>("delete from collab_claims returning user_id::text, wallet, collab_id");
+    await q.query("delete from collab_progress");
+    for (const g of gone.rows) {
+      await q.query("delete from allowlist_entries where lower(address) = lower($1) and category = $2", [g.wallet, `collab-${g.collab_id}`]);
+      await q.query(
+        "insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', 'Your early claim was reset', 'Partner claims are not open yet, so the claim you made was reset. When they open, you can claim your GTD free mint again.', now(), $2) on conflict (idem_key) do nothing",
+        [g.user_id, `collabreset:${g.user_id}`],
+      );
+    }
+    await q.query("insert into admin_actions (admin, action, target, detail) values ('system', 'collab_reset', 'collab_claims', $1)", [JSON.stringify({ removed: gone.rows })]);
+    await q.query("update allowlist_entries set phase = 1 where category like 'collab-%'");
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

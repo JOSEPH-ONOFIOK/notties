@@ -230,14 +230,15 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
           </span>
         </div>
         <div className="r98-marquee r98-pixel" aria-hidden>
-          <span>★ WELCOME TO THE NOTTIES CLAIM CENTER ★ HOLD A PARTNER NFT → CLAIM 1 NOTTIES ALLOWLIST SPOT ★ WALLETS ARE CHECKED ON-CHAIN ★ FIRST COME, FIRST SERVED ★ ONE SPOT PER PLAYER ★</span>
+          <span>★ WELCOME TO THE NOTTIES CLAIM CENTER ★ HOLD A PARTNER NFT → CLAIM 1 GTD FREE NOTTIES MINT (NOT A WHITELIST) ★ WALLETS ARE CHECKED ON-CHAIN ★ FIRST COME, FIRST SERVED ★ ONE GTD PER HOLDER ★ NOT AFFILIATED WITH THESE PROJECTS, JUST GIVING OUT SPOTS ★</span>
         </div>
 
         <div className="p-3 sm:p-5">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="r98-pixel text-[16px] leading-snug text-[#cdff00] sm:text-[22px]">Claim your Notties spot</h1>
-              <p className="mt-2 max-w-2xl text-[20px] text-[#b3baa3]">Hold NFTs from one of our partner communities? Pick it, prove it with your wallet, and lock in a Notties allowlist spot.</p>
+              <h1 className="r98-pixel text-[16px] leading-snug text-[#cdff00] sm:text-[22px]">Claim a GTD free mint</h1>
+              <p className="mt-2 max-w-2xl text-[20px] text-[#b3baa3]">Hold NFTs from one of these communities? Pick it, prove it with your wallet, and claim a guaranteed (GTD) free Notties mint. One per holder. Not a whitelist.</p>
+              <p className="mt-2 inline-block border-2 border-black bg-black px-2 py-0.5 text-[17px] text-[#ffd166]">⚠ We&apos;re not affiliated with any of these projects. We&apos;re just giving out spots to their holders.</p>
             </div>
             <div className="r98-sunken w-full px-3 py-2 sm:w-64">
               <div className="flex justify-between text-[18px]">
@@ -254,10 +255,10 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
             <div className="r98-raised mt-4 flex flex-wrap items-center gap-3 p-3">
               <Logo c={mineCollab} size={44} />
               <div className="min-w-0 flex-1">
-                <div className="r98-pixel text-[11px] text-[#cdff00]">{mine.status === "approved" ? "✔ SPOT CONFIRMED" : "⌛ CHECKING YOUR WALLET"}</div>
+                <div className="r98-pixel text-[11px] text-[#cdff00]">{mine.status === "approved" ? "✔ GTD CONFIRMED" : "⌛ CHECKING YOUR WALLET"}</div>
                 <div className="mt-1 text-[19px]">
                   {mine.status === "approved"
-                    ? `You claimed through ${mineCollab.name}. ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)} is on the Notties allowlist.`
+                    ? `You claimed through ${mineCollab.name}. ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)} has a GTD free mint.`
                     : `You claimed through ${mineCollab.name}. The team is checking ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)}. You'll get a letter.`}
                 </div>
               </div>
@@ -315,7 +316,7 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
           </div>
         </div>
         <div className="flex gap-2 border-t-2 border-black bg-[#262b1b] px-3 py-1 text-[17px] text-[#b3baa3]">
-          <span className="flex-1">{suspended ? "Account under review" : mine ? "Spot claimed" : "Ready"}</span>
+          <span className="flex-1">{suspended ? "Account under review" : mine ? "GTD claimed" : "Ready"}</span>
           <span>@{handle}</span>
         </div>
       </div>
@@ -346,7 +347,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
   }, [onClose]);
 
   const postId = /\/status(?:es)?\/(\d+)/.exec(board.claimPost)?.[1] ?? "";
-  const claimText = `Just claimed my Notties spot through ${c.name} 🟢\n\nSee you at mint @thenottiesworld`;
+  const claimText = `Just claimed my GTD free mint of @thenottiesworld as a ${c.name} holder 🟢\n\nSee you at mint`;
   const likeUrl = postId ? `https://x.com/intent/like?tweet_id=${postId}` : PROFILE;
   const repostUrl = postId ? `https://x.com/intent/retweet?tweet_id=${postId}` : PROFILE;
   const commentUrl = `https://x.com/intent/post?text=${encodeURIComponent(claimText)}${postId ? `&in_reply_to=${postId}` : ""}`;
@@ -384,7 +385,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                 <div className="r98-pixel text-[13px] leading-snug text-[#cdff00]">{done.status === "approved" ? "Setup complete!" : "Almost there!"}</div>
                 <p className="mt-3 text-[20px]">
                   {done.status === "approved"
-                    ? `Your Notties spot is confirmed through ${c.name}. ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)} is on the allowlist. A letter is in your Mailbox.`
+                    ? `Your GTD free mint is confirmed through ${c.name}. ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)} is on the GTD list. A letter is in your Mailbox.`
                     : `Every step is done. ${c.name} wallets are checked by the team, so your spot is held while we look at ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)}. You'll get a letter once it's confirmed.`}
                 </p>
                 <div className="mt-4">
@@ -398,7 +399,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
               </div>
             ) : (
               <>
-                <div className="r98-pixel text-[10px] leading-relaxed text-[#cdff00]">Complete each step to claim your spot.</div>
+                <div className="r98-pixel text-[10px] leading-relaxed text-[#cdff00]">Complete each step to claim your GTD free mint.</div>
                 <div className="mt-2">
                   <Bar pct={(progress / 4) * 100} />
                 </div>
@@ -482,7 +483,7 @@ function Wizard({ c, board, setBoard, handle, onClose }: { c: CollabView; board:
                 <div className="mt-5 flex justify-end gap-2 border-t-2 border-black pt-3">
                   {walletOk && followed && liked && reposted && commented && (
                     <button className="r98-btn r98-go" disabled={!!busy} onClick={() => step("claim", { step: "claim" })}>
-                      Confirm my spot
+                      Confirm my GTD
                     </button>
                   )}
                   <button className="r98-btn" onClick={onClose}>

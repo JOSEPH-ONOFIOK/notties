@@ -63,7 +63,7 @@ type Step = { step: "wallet"; collab: string; wallet: string } | { step: "follow
 /** Move the player one step through the claim. Returns the fresh board (and an error message to show, if any). */
 export async function collabStep(userId: string, handle: string, s: Step) {
   const done = (await query("select 1 from collab_claims where user_id = $1 and status <> 'rejected'", [userId])).rows.length > 0;
-  if (done) throw new GameError("You already claimed your Notties spot.");
+  if (done) throw new GameError("You already claimed your GTD free mint.");
   const row = (await query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId])).rows[0];
   // A partner that's since been removed: their wallet step starts over.
   const p = row && !byId(row.collab_id) ? { ...row, collab_id: null, wallet: null, comment_link: null } : row;
@@ -83,7 +83,7 @@ export async function collabStep(userId: string, handle: string, s: Step) {
       const n = await counts();
       if ((n[c.id] ?? 0) >= c.spots) throw new GameError(`All ${c.spots} ${c.name} spots are taken.`);
       const used = await query("select 1 from collab_claims where lower(wallet) = lower($1) and status <> 'rejected' and user_id <> $2", [w, userId]);
-      if (used.rows.length) throw new GameError("That wallet already claimed a Notties spot.");
+      if (used.rows.length) throw new GameError("That wallet already claimed a GTD free mint.");
       const h = await holds(c, w);
       if (h === null) throw new GameError(downMsg(c), 503);
       if (!h) throw new GameError(`This wallet doesn't hold a ${c.name} NFT.`);
@@ -140,15 +140,15 @@ async function confirm(userId: string, p: CollabProgress) {
   });
 }
 
-/** Put the wallet on the allowlist and tell the player. */
+/** Put the wallet on the GTD list (phase 1, like the Forge GTD) and tell the player. */
 async function grant(q: Q, userId: string, c: Collab, wallet: string, by: string) {
-  await q.query("insert into allowlist_entries (address, category, phase, allocation, note, added_by) values ($1, $2, 2, 1, $3, $4) on conflict (address, category) do nothing", [
+  await q.query("insert into allowlist_entries (address, category, phase, allocation, note, added_by) values ($1, $2, 1, 1, $3, $4) on conflict (address, category) do nothing", [
     wallet,
     `collab-${c.id}`,
-    `${c.name} holder claim`,
+    `${c.name} holder: GTD free mint`,
     by,
   ]);
-  await sendMail(q, userId, { kind: "system", title: `✅ Your Notties spot is confirmed`, body: `You claimed through ${c.name}. Wallet ${wallet.slice(0, 6)}…${wallet.slice(-4)} is on the Notties allowlist. See you at mint!`, idem: `collab:${userId}:${c.id}:ok` });
+  await sendMail(q, userId, { kind: "system", title: `✅ Your GTD free mint is confirmed`, body: `You claimed through ${c.name}. Wallet ${wallet.slice(0, 6)}…${wallet.slice(-4)} has a guaranteed free Notties mint. See you at mint!`, idem: `collab:${userId}:${c.id}:ok` });
 }
 
 /** Admin: approve or reject a claim waiting for a manual wallet check. */

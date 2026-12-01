@@ -52,7 +52,7 @@ export default async function Risk() {
       </div>
       <div className="card mb-6 p-5">
         <div className="display text-xl">Partner claims ({collab.rows.length})</div>
-        <p className="mt-1 text-sm text-muted">Partners with a contract on file are checked on-chain and confirmed automatically. Partners without one land here: open the wallet on the explorer, check it holds the NFT, then approve. The wallet goes on the allowlist as collab-&lt;partner&gt; and the player gets a letter.</p>
+        <p className="mt-1 text-sm text-muted">Partners with a contract on file are checked on-chain and confirmed automatically. Partners without one land here: open the wallet on the explorer, check it holds the NFT, then approve. The wallet gets a GTD free mint (phase 1, listed as collab-&lt;partner&gt; in the allowlist) and the player gets a letter.</p>
         {COLLABS.map((c) => {
           const t = collab.totals.find((x) => x.collab_id === c.id);
           const list = collab.rows.filter((r) => r.collab_id === c.id);
