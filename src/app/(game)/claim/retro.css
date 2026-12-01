@@ -214,47 +214,87 @@
 .r98-check.on {
   background: var(--lime);
 }
-/* The community orbit: logos on a spiral arm, each floating; the arm spins once when you pick one */
-@keyframes r98-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6%);
-  }
-}
-.r98-float {
-  animation: r98-float 3.4s ease-in-out infinite;
-}
-@keyframes r98-spin {
+/* The partner radar: rings turning opposite ways, a sweep, blinking blips, a glowing portal */
+@keyframes r98-turn {
   to {
     transform: rotate(360deg);
   }
 }
-@keyframes r98-unspin {
-  to {
-    transform: rotate(-360deg);
+.r98-ring-cw {
+  animation: r98-turn 48s linear infinite;
+}
+.r98-ring-ccw {
+  animation: r98-turn 64s linear infinite reverse;
+}
+.r98-ring-cw .r98-ring-ccw {
+  animation-duration: 48s;
+}
+.r98-ring-ccw .r98-ring-cw {
+  animation-duration: 64s;
+}
+.r98-paused .r98-ring-cw,
+.r98-paused .r98-ring-ccw,
+.r98-paused .r98-sweep {
+  animation-play-state: paused;
+}
+.r98-sweep {
+  background: conic-gradient(from 0deg, rgba(205, 255, 0, 0.32), rgba(205, 255, 0, 0.08) 40deg, transparent 75deg);
+  border-radius: 50%;
+  animation: r98-turn 4s linear infinite;
+}
+@keyframes r98-blip {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
-.r98-spin {
-  animation: r98-spin 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+.r98-blip {
+  animation: r98-blip 2.6s ease-in-out infinite;
 }
-.r98-unspin {
-  animation: r98-unspin 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+@keyframes r98-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px #000,
+      0 0 24px 4px rgba(205, 255, 0, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px #000,
+      0 0 44px 12px rgba(205, 255, 0, 0.7);
+  }
 }
-.r98-orbit-ring {
-  animation: r98-spin 60s linear infinite;
-  transform-origin: 50% 50%;
+.r98-portal {
+  animation: r98-pulse 2.8s ease-in-out infinite;
+}
+@keyframes r98-lock {
+  from {
+    transform: scale(0.3) rotate(-25deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+.r98-lock {
+  animation: r98-lock 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   .r98-marquee > span,
   .r98-blink,
   .r98-static,
-  .r98-float,
-  .r98-spin,
-  .r98-unspin,
-  .r98-orbit-ring {
+  .r98-ring-cw,
+  .r98-ring-ccw,
+  .r98-sweep,
+  .r98-blip,
+  .r98-portal,
+  .r98-lock {
     animation: none;
   }
   .r98-marquee > span {

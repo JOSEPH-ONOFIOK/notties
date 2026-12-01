@@ -82,77 +82,104 @@ function Row({ n, ok, locked, title, children }: { n: number; ok: boolean; locke
   );
 }
 
-// Logos on a spiral arm, the coming-soon slots at the outer end. Fractional steps draw the arm.
-function spiralAt(i: number, n: number) {
-  const angle = 0.6 + (i * 8.4) / (n - 1);
-  const r = 8 + (34 * i) / (n - 1);
+// The partners on Vlad's lab radar: two orbit rings turning opposite ways around the Notties portal,
+// a sweep circling the screen, and coming-soon partners as faint blips. Picking one locks on and pulls it in.
+function ringPos(k: number, count: number, r: number, offset: number) {
+  const a = offset + (k / count) * Math.PI * 2;
   // Rounded so the server and browser render identical style strings.
-  return { x: Math.round((50 + r * Math.cos(angle)) * 100) / 100, y: Math.round((50 + r * Math.sin(angle)) * 100) / 100 };
+  return { x: Math.round((50 + r * Math.cos(a)) * 100) / 100, y: Math.round((50 + r * Math.sin(a)) * 100) / 100 };
 }
 
-function Orbit({ collabs, soon, hot, picked, spinKey, onPick }: { collabs: CollabView[]; soon: number; hot: string | null; picked: string | null; spinKey: number; onPick: (id: string) => void }) {
-  const n = collabs.length + soon;
-  const arm = Array.from({ length: 121 }, (_, k) => {
-    const p = spiralAt(-0.6 + (k / 120) * (n - 1 + 1.2), n);
-    return `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
-  }).join(" ");
-  const size = (i: number) => Math.round((7 + (8 * i) / (n - 1)) * 100) / 100;
+function Radar({ collabs, soon, hot, picked, onPick }: { collabs: CollabView[]; soon: number; hot: string | null; picked: string | null; onPick: (id: string) => void }) {
+  const inner = collabs.slice(0, Math.min(4, Math.floor(collabs.length / 2)));
+  const outer = collabs.slice(inner.length);
+  const rings = [
+    { items: inner, r: 23, size: 15, cls: "r98-ring-cw", offset: -Math.PI / 2 },
+    { items: outer, r: 40, size: 15, cls: "r98-ring-ccw", offset: -Math.PI / 2 + 0.35 },
+  ];
+  const paused = !!hot || !!picked;
+  const pickedC = collabs.find((c) => c.id === picked);
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[460px]">
-      {/* faint orbit rings behind the arm */}
-      <svg viewBox="0 0 100 100" className="r98-orbit-ring absolute inset-0 h-full w-full" aria-hidden>
-        {[18, 30, 42].map((r) => (
-          <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#cdff00" strokeOpacity={0.12} strokeWidth={0.4} strokeDasharray="1 2" />
-        ))}
-      </svg>
-      <div key={spinKey} className={`absolute inset-0 ${spinKey ? "r98-spin" : ""}`}>
-        <svg viewBox="0 0 100 100" className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${picked ? "opacity-0" : ""}`} aria-hidden>
-          <polyline points={arm} fill="none" stroke="#cdff00" strokeOpacity={0.45} strokeWidth={0.7} strokeDasharray="1.6 1.8" strokeLinecap="round" />
+    <div className={`r98-radar relative mx-auto aspect-square w-full max-w-[460px] ${paused ? "r98-paused" : ""}`}>
+      {/* the screen: range rings, crosshair and the sweep */}
+      <div className="absolute inset-[3%] overflow-hidden rounded-full border-[3px] border-black bg-[radial-gradient(circle,#1d2610_0%,#0b0e07_70%)] shadow-[inset_0_0_40px_rgba(205,255,0,0.12),0_6px_0_#000]">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden>
+          {[14, 24, 33, 42].map((r) => (
+            <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#cdff00" strokeOpacity={0.16} strokeWidth={0.35} />
+          ))}
+          <line x1="50" y1="4" x2="50" y2="96" stroke="#cdff00" strokeOpacity={0.12} strokeWidth={0.3} />
+          <line x1="4" y1="50" x2="96" y2="50" stroke="#cdff00" strokeOpacity={0.12} strokeWidth={0.3} />
+          {Array.from({ length: 36 }, (_, i) => {
+            const a = (i / 36) * Math.PI * 2;
+            const r1 = i % 3 ? 46 : 44;
+            return <line key={i} x1={(50 + r1 * Math.cos(a)).toFixed(2)} y1={(50 + r1 * Math.sin(a)).toFixed(2)} x2={(50 + 47.5 * Math.cos(a)).toFixed(2)} y2={(50 + 47.5 * Math.sin(a)).toFixed(2)} stroke="#cdff00" strokeOpacity={0.3} strokeWidth={0.4} />;
+          })}
         </svg>
-        {collabs.map((c, k) => {
-          const i = soon + k;
-          const p = spiralAt(i, n);
-          const me = picked === c.id;
-          const lit = hot === c.id;
-          const dim = (!!picked && !me) || (!!hot && !lit && !picked);
-          return (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => onPick(c.id)}
-              title={c.name}
-              aria-label={`Claim through ${c.name}`}
-              className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-              style={{ left: `${me ? 50 : p.x}%`, top: `${me ? 50 : p.y}%`, width: `${me ? 38 : lit ? Math.round(size(i) * 135) / 100 : size(i)}%`, zIndex: me || lit ? 10 : 1, opacity: dim ? 0.35 : 1 }}
-            >
-              <div className={spinKey ? "r98-unspin" : "r98-float"} style={{ animationDelay: spinKey ? undefined : `${-i * 0.6}s` }}>
-                <div className={`aspect-square w-full overflow-hidden rounded-full border-[3px] border-black bg-[#0b0e07] ${me || lit ? "shadow-[0_0_0_3px_#cdff00,0_5px_0_3px_#000,0_0_40px_8px_rgba(205,255,0,0.45)]" : "shadow-[0_4px_0_#000]"}`}>
-                  {c.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.logo} alt="" width={160} height={160} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="r98-pixel grid h-full w-full place-items-center text-[10px] text-black" style={{ background: c.color }}>
-                      {initials(c.name)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </button>
-          );
-        })}
-        {Array.from({ length: soon }, (_, i) => {
-          const p = spiralAt(i, n);
-          return (
-            <div key={`soon-${i}`} className="absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-500" style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${size(i)}%`, opacity: picked ? 0.15 : 0.8 }} aria-hidden>
-              <div className={spinKey ? "r98-unspin" : "r98-float"} style={{ animationDelay: spinKey ? undefined : `${-i * 0.6}s` }}>
-                <div className="r98-static grid aspect-square w-full place-items-center overflow-hidden rounded-full border-[3px] border-black shadow-[0_4px_0_#000]">
-                  <span className="r98-pixel bg-black px-1 text-[9px] text-[#cdff00]">?</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        <div className="r98-sweep absolute inset-0" aria-hidden />
       </div>
+      {/* coming soon: faint blips between the rings */}
+      {Array.from({ length: soon }, (_, k) => {
+        const p = ringPos(k, soon, 32, 0.4);
+        return (
+          <div key={`soon-${k}`} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${p.x}%`, top: `${p.y}%`, width: "6%", opacity: picked ? 0.2 : 1 }} aria-hidden>
+            <div className="r98-blip r98-static grid aspect-square w-full place-items-center rounded-full border-2 border-black" style={{ animationDelay: `${k * 0.45}s` }}>
+              <span className="r98-pixel text-[7px] text-black">?</span>
+            </div>
+          </div>
+        );
+      })}
+      {/* the two orbits */}
+      {rings.map((ring, ri) => (
+        <div key={ri} className={`absolute inset-0 ${ring.cls}`}>
+          {ring.items.map((c, k) => {
+            const p = ringPos(k, ring.items.length, ring.r, ring.offset);
+            const lit = hot === c.id || picked === c.id;
+            const dim = (!!picked && picked !== c.id) || (!!hot && !lit);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onPick(c.id)}
+                title={c.name}
+                aria-label={`Claim through ${c.name}`}
+                className="absolute -translate-x-1/2 -translate-y-1/2 transition-[opacity,width] duration-300"
+                style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${lit ? Math.round(ring.size * 125) / 100 : ring.size}%`, zIndex: lit ? 10 : 1, opacity: picked === c.id ? 0 : dim ? 0.35 : 1 }}
+              >
+                {/* counter-rotate so each logo stays upright while its ring turns */}
+                <div className={ring.cls === "r98-ring-cw" ? "r98-ring-ccw" : "r98-ring-cw"}>
+                  <div className={`aspect-square w-full overflow-hidden rounded-[22%] border-[3px] border-black bg-[#0b0e07] ${lit ? "shadow-[0_0_0_3px_#cdff00,0_4px_0_3px_#000,0_0_30px_6px_rgba(205,255,0,0.5)]" : "shadow-[0_4px_0_#000]"}`}>
+                    {c.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.logo} alt="" width={160} height={160} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="r98-pixel grid h-full w-full place-items-center text-[10px] text-black" style={{ background: c.color }}>
+                        {initials(c.name)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+      {/* the portal in the middle: Notties, or the partner you locked on to */}
+      <div className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 transition-[width] duration-500" style={{ width: pickedC ? "34%" : "17%" }}>
+        <div className={`r98-portal aspect-square w-full overflow-hidden rounded-full border-[3px] border-black ${pickedC ? "bg-[#0b0e07]" : "bg-[#cdff00]"}`}>
+          {pickedC?.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={pickedC.id} src={pickedC.logo} alt="" width={200} height={200} className="r98-lock h-full w-full object-cover" />
+          ) : pickedC ? (
+            <div key={pickedC.id} className="r98-lock r98-pixel grid h-full w-full place-items-center text-[12px] text-black" style={{ background: pickedC.color }}>
+              {initials(pickedC.name)}
+            </div>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/brand/logo.png" alt="Notties" width={120} height={124} className="h-full w-full object-contain p-[14%]" />
+          )}
+        </div>
+      </div>
+      {pickedC && <div className="r98-pixel absolute bottom-[4%] left-1/2 z-20 -translate-x-1/2 bg-black px-2 py-1 text-[9px] text-[#cdff00]">LOCKED: {pickedC.name.toUpperCase()}</div>}
     </div>
   );
 }
@@ -162,7 +189,6 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
   const [open, setOpen] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [spinKey, setSpinKey] = useState(0);
   const totalSpots = board.collabs.reduce((n, c) => n + c.spots, 0);
   const totalTaken = board.collabs.reduce((n, c) => n + c.taken, 0);
   const mine = board.mine;
@@ -178,13 +204,11 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPicked(id);
     if (still) return setOpen(id);
-    setSpinKey((k) => k + 1);
-    setTimeout(() => setOpen(id), 1100);
+    setTimeout(() => setOpen(id), 900);
   }
   function close() {
     setOpen(null);
     setPicked(null);
-    setSpinKey(0);
   }
 
   return (
@@ -244,7 +268,7 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
             {/* the communities, orbiting */}
             <div className="r98-sunken relative overflow-hidden p-2 sm:p-4">
               <div className="r98-pixel absolute left-3 top-3 z-[2] text-[9px] text-[#cdff00]/70">C:\NOTTIES\PARTNERS</div>
-              <Orbit collabs={board.collabs} soon={comingSoon} hot={hot} picked={picked} spinKey={spinKey} onPick={pick} />
+              <Radar collabs={board.collabs} soon={comingSoon} hot={hot} picked={picked} onPick={pick} />
             </div>
 
             {/* their names, at the side */}
