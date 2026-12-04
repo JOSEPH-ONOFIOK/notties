@@ -1,36 +1,40 @@
-import { handler, json } from "@/lib/api";
+import { NextResponse } from "next/server";
 import { GameError } from "@/lib/db";
-import { collabBoard, collabStep } from "@/lib/game/collabs";
 import { adminIdentity } from "@/lib/game/admin";
+import { checkWallet, claimCollab, collabBoard } from "@/lib/game/collabs";
+import { clientIp, rateLimit } from "@/lib/ratelimit";
 
-// Admins only while the Claim page is hidden.
-const gate = async () => {
-  if (!(await adminIdentity())) throw new GameError("Not open right now", 404);
+// The Claim page needs no sign-in: anyone with a partner NFT can claim. Rate-limited per IP.
+// While claims are paused (Admin → Overview), only admins can still go through the steps (to test).
+const fail = (e: unknown) => {
+  if (e instanceof GameError) return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
+  console.error("[collab]", e);
+  return NextResponse.json({ ok: false, error: "Something broke in the lab. Try again." }, { status: 500 });
 };
 
-
-export const GET = handler({ name: "collab" }, async (user) => {
-  await gate();
-  return { board: await collabBoard(user.id) };
-});
-
-// POST { step, ... }: wallet { collab, wallet } · follow · engage { action: like|repost } · comment { link } · claim
-export const POST = handler({ name: "collab", limit: [20, 60_000] }, async (user, req) => {
-  await gate();
-  const b = await json<{ step?: string; collab?: string; wallet?: string; action?: string; link?: string }>(req);
-  switch (b.step) {
-    case "wallet":
-      if (!b.collab || !/^[a-z0-9-]{1,40}$/.test(b.collab)) throw new GameError("Bad partner");
-      return { board: await collabStep(user.id, user.x_username, { step: "wallet", collab: b.collab, wallet: String(b.wallet ?? "") }) };
-    case "follow":
-    case "claim":
-      return { board: await collabStep(user.id, user.x_username, { step: b.step }) };
-    case "engage":
-      if (b.action !== "like" && b.action !== "repost") throw new GameError("Unknown action");
-      return { board: await collabStep(user.id, user.x_username, { step: "engage", action: b.action }) };
-    case "comment":
-      return { board: await collabStep(user.id, user.x_username, { step: "comment", link: String(b.link ?? "") }) };
-    default:
-      throw new GameError("Unknown step");
+export async function GET() {
+  try {
+    return NextResponse.json({ ok: true, board: await collabBoard() });
+  } catch (e) {
+    return fail(e);
   }
-});
+}
+
+// POST { step: "wallet", collab, wallet, handle } → checks the wallet holds the partner NFT
+// POST { step: "claim", collab, wallet, handle, link } → verifies the comment and confirms the GTD free mint
+export async function POST(req: Request) {
+  try {
+    if (!(await rateLimit(`collab:${clientIp(req)}`, 20, 60_000))) throw new GameError("Too many tries. Wait a minute.", 429);
+    const b = (await req.json().catch(() => ({}))) as { step?: string; collab?: string; wallet?: string; handle?: string; link?: string };
+    if (!b.collab || !/^[a-z0-9-]{1,40}$/.test(b.collab)) throw new GameError("Bad partner");
+    const admin = !!(await adminIdentity());
+    if (b.step === "wallet") return NextResponse.json({ ok: true, result: await checkWallet(b.collab, String(b.wallet ?? ""), String(b.handle ?? ""), admin) });
+    if (b.step === "claim") {
+      const result = await claimCollab({ collab: b.collab, wallet: String(b.wallet ?? ""), handle: String(b.handle ?? ""), link: String(b.link ?? "") }, admin);
+      return NextResponse.json({ ok: true, result, board: await collabBoard() });
+    }
+    throw new GameError("Unknown step");
+  } catch (e) {
+    return fail(e);
+  }
+}

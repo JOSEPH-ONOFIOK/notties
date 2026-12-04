@@ -30,7 +30,7 @@ const MAIN: { href: string; label: string; icon: IconType }[] = [
   { href: "/claim", label: "Claim", icon: TbGift },
 ];
 /** Menu links only admins see (add a path here to hide a page while it is being built). */
-const ADMIN_ONLY = new Set<string>(["/claim"]);
+const ADMIN_ONLY = new Set<string>();
 
 const MORE = [
   { href: "/claim", label: "🎁 Claim (partner spots)" },
@@ -48,8 +48,8 @@ const MORE = [
   { href: "/wiki", label: "Field Guide (how to play)" },
 ];
 
-export function Nav({ player, isAdmin = false }: { player: PlayerView; isAdmin?: boolean }) {
-  const hidden = (href: string) => ADMIN_ONLY.has(href) && !isAdmin;
+export function Nav({ player, isAdmin = false, claimsOpen = false }: { player: PlayerView; isAdmin?: boolean; claimsOpen?: boolean }) {
+  const hidden = (href: string) => (href === "/claim" ? !isAdmin && !claimsOpen : ADMIN_ONLY.has(href) && !isAdmin);
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const lv = levelInfo(player.lifetimePoints);

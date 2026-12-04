@@ -18,7 +18,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
   return (
     <div className="min-h-dvh pb-28 transition-[padding] duration-300 lg:pb-0 lg:pr-[var(--dock,0px)]">
       <div className="sticky top-0 z-40">
-        <Nav player={player} isAdmin={!!admin} />
+        <Nav player={player} isAdmin={!!admin} claimsOpen={settings.partner_claims_enabled !== false} />
         <LiveBar initial={timeline} feed={feed} />
       </div>
       <MusicPlayer />

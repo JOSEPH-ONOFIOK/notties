@@ -70,7 +70,7 @@ export default async function Risk() {
                 <ul className="mt-2 divide-y-2 divide-black/60">
                   {list.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                      <Link href={`/admin/players/${r.user_id}`} className="font-bold hover:text-accent">@{r.username}</Link>
+                      {r.user_id ? <Link href={`/admin/players/${r.user_id}`} className="font-bold hover:text-accent">@{r.username}</Link> : <a href={`https://x.com/${r.username}`} target="_blank" rel="noreferrer" className="font-bold hover:text-accent">@{r.username} ↗</a>}
                       <a href={`${COLLAB_CHAINS[c.chain].explorer}${r.wallet}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-xs text-accent underline">{r.wallet}</a>
                       <span className="text-xs text-muted">{fmtDateTime(r.created_at)}</span>
                       <CollabButtons id={r.id} />

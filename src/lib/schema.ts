@@ -208,6 +208,12 @@ create table if not exists collab_claims (
 );
 create unique index if not exists collab_claims_wallet_idx on collab_claims (collab_id, lower(wallet)) where status <> 'rejected';
 create index if not exists collab_claims_status_idx on collab_claims (status, collab_id);
+-- Claims without signing in (2026-12-04): the X username and comment link are stored on the claim; user_id is
+-- set only when that X username plays Notties.
+alter table collab_claims alter column user_id drop not null;
+alter table collab_claims add column if not exists x_handle text;
+alter table collab_claims add column if not exists comment_link text;
+create index if not exists collab_claims_handle_idx on collab_claims (lower(x_handle));
 -- Where each player is in the partner claim steps (wallet → follow → like + repost → comment).
 create table if not exists collab_progress (
   user_id bigint primary key references users(id),
@@ -1204,6 +1210,12 @@ export async function SEED(q: Q) {
   const claimPause = await q.query("insert into settings (key, value) values ('claim_pause_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
   if (claimPause.rows.length) {
     await q.query("insert into settings (key, value) values ('partner_claims_enabled', 'false'::jsonb) on conflict (key) do update set value = excluded.value");
+  }
+
+  // 2026-12-04: claims no longer need signing in. Fill the X username on claims made while they did.
+  const handles = await q.query("insert into settings (key, value) values ('collab_handles_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (handles.rows.length) {
+    await q.query("update collab_claims c set x_handle = u.x_username from users u where u.id = c.user_id and c.x_handle is null");
   }
 
   for (const t of TASKS) {

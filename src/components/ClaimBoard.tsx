@@ -1,17 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Press_Start_2P, VT323 } from "next/font/google";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/sfx";
-import type { CollabProgress, CollabView, MyClaim } from "@/lib/game/collabs";
+import type { CollabView } from "@/lib/game/collabs";
 import type { PostPreview } from "@/lib/xpost";
-import "@/app/(game)/claim/retro.css";
+import "@/app/claim/retro.css";
 
 const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"], variable: "--font-r98-pixel", display: "swap" });
 const body = VT323({ weight: "400", subsets: ["latin"], variable: "--font-r98-body", display: "swap" });
 
-type Board = { collabs: CollabView[]; progress: CollabProgress | null; mine: MyClaim; claimPost: string; post: PostPreview | null; paused: boolean };
+type Board = { collabs: CollabView[]; claimPost: string; post: PostPreview | null; paused: boolean };
+type Done = { collab: string; wallet: string; handle: string; status: string };
+
+// A finished claim is remembered on this device, so the page shows it on the next visit.
+const DONE_KEY = "nt_claim_done";
+const doneListeners = new Set<() => void>();
+function readDone(): string | null {
+  try {
+    return localStorage.getItem(DONE_KEY);
+  } catch {
+    return null;
+  }
+}
+function saveDone(d: Done) {
+  try {
+    localStorage.setItem(DONE_KEY, JSON.stringify(d));
+  } catch {}
+  doneListeners.forEach((f) => f());
+}
+function useDone(): Done | null {
+  const raw = useSyncExternalStore(
+    (f) => {
+      doneListeners.add(f);
+      return () => doneListeners.delete(f);
+    },
+    readDone,
+    () => null,
+  );
+  try {
+    return raw ? (JSON.parse(raw) as Done) : null;
+  } catch {
+    return null;
+  }
+}
 
 const CHAIN: Record<string, string> = { ethereum: "ETH", robinhood: "RH CHAIN" };
 const FOLLOW = "https://x.com/intent/follow?screen_name=thenottiesworld";
@@ -214,17 +247,18 @@ function Radar({ collabs, soon, hot, picked, onPick }: { collabs: CollabView[]; 
   );
 }
 
-export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial: Board; handle: string; comingSoon: number; suspended: boolean }) {
+export function ClaimBoard({ initial, comingSoon }: { initial: Board; comingSoon: number }) {
   const [board, setBoard] = useState(initial);
   const [open, setOpen] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const totalSpots = board.collabs.reduce((n, c) => n + c.spots, 0);
   const totalTaken = board.collabs.reduce((n, c) => n + c.taken, 0);
-  const mine = board.mine;
+  const done = useDone();
+  const mine = done ? { collab_id: done.collab, wallet: done.wallet, status: done.status } : null;
   const mineCollab = board.collabs.find((c) => c.id === mine?.collab_id);
   const current = board.collabs.find((c) => c.id === open) ?? null;
-  const canClaim = (c: CollabView) => !board.paused && !mine && c.left > 0 && !suspended;
+  const canClaim = (c: CollabView) => !mine && c.left > 0;
 
   // Pick a community: the orbit spins, its logo flies to the centre, then the wizard opens.
   function pick(id: string) {
@@ -281,12 +315,6 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
             </div>
           </div>
 
-          {board.paused && (
-            <div className="r98-raised mt-4 flex items-center gap-3 p-3">
-              <span className="r98-pixel r98-blink bg-black px-2 py-1 text-[10px] text-[#ffd166]">⏸ PAUSED</span>
-              <span className="text-[19px]">Claims are paused right now. Check back soon.</span>
-            </div>
-          )}
 
           {mine && mineCollab && (
             <div className="r98-raised mt-4 flex flex-wrap items-center gap-3 p-3">
@@ -296,7 +324,7 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
                 <div className="mt-1 text-[19px]">
                   {mine.status === "approved"
                     ? `You claimed through ${mineCollab.name}. ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)} has a GTD free mint.`
-                    : `You claimed through ${mineCollab.name}. The team is checking ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)}. You'll get a letter.`}
+                    : `You claimed through ${mineCollab.name}. The team is checking ${mine.wallet.slice(0, 6)}…${mine.wallet.slice(-4)} by hand.`}
                 </div>
               </div>
             </div>
@@ -353,8 +381,8 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
           </div>
         </div>
         <div className="flex gap-2 border-t-2 border-black bg-[#262b1b] px-3 py-1 text-[17px] text-[#b3baa3]">
-          <span className="flex-1">{suspended ? "Account under review" : board.paused ? "Claims paused" : mine ? "GTD claimed" : "Ready"}</span>
-          <span>@{handle}</span>
+          <span className="flex-1">{mine ? "GTD claimed on this device" : "Ready"}</span>
+          <span>nottiesraid.fun</span>
         </div>
       </div>
 
@@ -364,16 +392,16 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
 }
 
 function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; setBoard: (b: Board) => void; onClose: () => void }) {
-  const p = board.progress;
-  const sameCollab = p?.collab_id === c.id;
-  const walletOk = sameCollab && !!p?.wallet;
-  const followed = !!p?.followed;
-  const liked = !!p?.liked;
-  const reposted = !!p?.reposted;
-  const commented = sameCollab && !!p?.comment_link;
-  const done = board.mine?.collab_id === c.id ? board.mine : null;
-  const [wallet, setWallet] = useState(sameCollab ? (p?.wallet ?? "") : "");
+  // No sign-in: the steps live here, and the final claim re-checks everything on the server.
+  const [wallet, setWallet] = useState("");
+  const [handle, setHandle] = useState("");
+  const [walletOk, setWalletOk] = useState(false);
+  const [followed, setFollowed] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [reposted, setReposted] = useState(false);
   const [link, setLink] = useState("");
+  const [done, setDone] = useState<Done | null>(null);
+  const commented = !!done;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -389,18 +417,33 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
   const repostUrl = postId ? `https://x.com/intent/retweet?tweet_id=${postId}` : PROFILE;
   const commentUrl = postId ? `https://x.com/intent/post?in_reply_to=${postId}` : "https://x.com/intent/post";
 
-  async function step(name: string, payload: Record<string, unknown>) {
+  async function call<T>(name: string, payload: Record<string, unknown>): Promise<T | null> {
     setBusy(name);
     setErr(null);
     try {
-      const r = await api<{ board: Board }>("/api/collab", payload);
-      setBoard(r.board);
+      const r = await api<T>("/api/collab", payload);
       sfx.click();
+      return r;
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Something went wrong");
+      return null;
     } finally {
       setBusy(null);
     }
+  }
+  async function checkWallet() {
+    const r = await call<{ result: { wallet: string; handle: string } }>("wallet", { step: "wallet", collab: c.id, wallet, handle });
+    if (!r) return;
+    setWallet(r.result.wallet);
+    setHandle(r.result.handle);
+    setWalletOk(true);
+  }
+  async function claim() {
+    const r = await call<{ result: Done; board: Board }>("comment", { step: "claim", collab: c.id, wallet, handle, link });
+    if (!r) return;
+    setBoard(r.board);
+    setDone(r.result);
+    saveDone(r.result);
   }
   const openX = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
   const progress = [walletOk, followed, liked && reposted, commented].filter(Boolean).length;
@@ -422,8 +465,8 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                 <div className="r98-pixel text-[13px] leading-snug text-[#cdff00]">{done.status === "approved" ? "Setup complete!" : "Almost there!"}</div>
                 <p className="mt-3 text-[20px]">
                   {done.status === "approved"
-                    ? `Your GTD free mint is confirmed through ${c.name}. ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)} is on the GTD list. A letter is in your Mailbox.`
-                    : `Every step is done. ${c.name} wallets are checked by the team, so your spot is held while we look at ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)}. You'll get a letter once it's confirmed.`}
+                    ? `Your GTD free mint is confirmed through ${c.name}. ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)} is on the GTD list for @${done.handle}.`
+                    : `Every step is done. ${c.name} wallets are checked by the team, so your spot is held while we look at ${done.wallet.slice(0, 6)}…${done.wallet.slice(-4)}.`}
                 </p>
                 <div className="mt-4">
                   <Bar pct={100} />
@@ -441,16 +484,17 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                   <Bar pct={(progress / 4) * 100} />
                 </div>
                 <ol className="mt-4 space-y-4">
-                  <Row n={1} ok={walletOk} locked={false} title={`Check your ${c.name} wallet`}>
+                  <Row n={1} ok={walletOk} locked={false} title={`Your X username and ${c.name} wallet`}>
                     <form
-                      className="flex flex-col gap-2 sm:flex-row"
+                      className="flex flex-col gap-2"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        step("wallet", { step: "wallet", collab: c.id, wallet });
+                        checkWallet();
                       }}
                     >
+                      <input className="r98-input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@your X username" spellCheck={false} autoComplete="off" autoCapitalize="none" />
                       <input className="r98-input" value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="0x… wallet that holds it" spellCheck={false} autoComplete="off" />
-                      <button className="r98-btn shrink-0" disabled={!wallet.trim() || !!busy}>
+                      <button className="r98-btn self-start" disabled={!wallet.trim() || !handle.trim() || !!busy}>
                         {busy === "wallet" ? (c.contract ? "Scanning…" : "Saving…") : "Check"}
                       </button>
                     </form>
@@ -465,7 +509,7 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                       disabled={!!busy}
                       onClick={() => {
                         openX(FOLLOW);
-                        step("follow", { step: "follow" });
+                        setFollowed(true);
                       }}
                     >
                       Follow on X
@@ -482,7 +526,7 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                         disabled={liked || !!busy}
                         onClick={() => {
                           openX(likeUrl);
-                          step("like", { step: "engage", action: "like" });
+                          setLiked(true);
                         }}
                       >
                         {liked ? "✔ Liked" : "♥ Like"}
@@ -492,7 +536,7 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                         disabled={reposted || !!busy}
                         onClick={() => {
                           openX(repostUrl);
-                          step("repost", { step: "engage", action: "repost" });
+                          setReposted(true);
                         }}
                       >
                         {reposted ? "✔ Reposted" : "⟲ Repost"}
@@ -507,12 +551,12 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                     <button className="r98-btn r98-go mt-2" onClick={() => openX(commentUrl)}>
                       ✎ Comment on X
                     </button>
-                    <div className="mt-2 text-[17px] text-[#b3baa3]">Then paste the link to your comment:</div>
+                    <div className="mt-2 text-[17px] text-[#b3baa3]">Then paste the link to your comment (it must be from @{handle || "your account"}):</div>
                     <form
                       className="mt-1 flex flex-col gap-2 sm:flex-row"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        step("comment", { step: "comment", link });
+                        claim();
                       }}
                     >
                       <input className="r98-input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://x.com/you/status/…" spellCheck={false} autoComplete="off" />
@@ -529,11 +573,6 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                   </div>
                 )}
                 <div className="mt-5 flex justify-end gap-2 border-t-2 border-black pt-3">
-                  {walletOk && followed && liked && reposted && commented && (
-                    <button className="r98-btn r98-go" disabled={!!busy} onClick={() => step("claim", { step: "claim" })}>
-                      Confirm my GTD
-                    </button>
-                  )}
                   <button className="r98-btn" onClick={onClose}>
                     Cancel
                   </button>
