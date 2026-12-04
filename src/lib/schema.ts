@@ -1227,6 +1227,12 @@ export async function SEED(q: Q) {
     await q.query("update collab_claims set verified = true where user_id is not null and comment_link is null");
   }
 
+  // 2026-12-04: partner claims back on (new partners and numbers are in).
+  const claimResume = await q.query("insert into settings (key, value) values ('claim_resume_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (claimResume.rows.length) {
+    await q.query("insert into settings (key, value) values ('partner_claims_enabled', 'true'::jsonb) on conflict (key) do update set value = excluded.value");
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
