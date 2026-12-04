@@ -30,7 +30,7 @@ const MAIN: { href: string; label: string; icon: IconType }[] = [
   { href: "/claim", label: "Claim", icon: TbGift },
 ];
 /** Menu links only admins see (add a path here to hide a page while it is being built). */
-const ADMIN_ONLY = new Set<string>();
+const ADMIN_ONLY = new Set<string>(["/claim"]);
 
 const MORE = [
   { href: "/claim", label: "🎁 Claim (partner spots)" },

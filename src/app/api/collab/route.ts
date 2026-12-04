@@ -1,12 +1,22 @@
 import { handler, json } from "@/lib/api";
 import { GameError } from "@/lib/db";
 import { collabBoard, collabStep } from "@/lib/game/collabs";
+import { adminIdentity } from "@/lib/game/admin";
+
+// Admins only while the Claim page is hidden.
+const gate = async () => {
+  if (!(await adminIdentity())) throw new GameError("Not open right now", 404);
+};
 
 
-export const GET = handler({ name: "collab" }, async (user) => ({ board: await collabBoard(user.id) }));
+export const GET = handler({ name: "collab" }, async (user) => {
+  await gate();
+  return { board: await collabBoard(user.id) };
+});
 
 // POST { step, ... }: wallet { collab, wallet } · follow · engage { action: like|repost } · comment { link } · claim
 export const POST = handler({ name: "collab", limit: [20, 60_000] }, async (user, req) => {
+  await gate();
   const b = await json<{ step?: string; collab?: string; wallet?: string; action?: string; link?: string }>(req);
   switch (b.step) {
     case "wallet":

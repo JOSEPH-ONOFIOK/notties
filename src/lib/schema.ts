@@ -1200,6 +1200,12 @@ export async function SEED(q: Q) {
     await q.query("update tasks set description = 'Quote our post on X with your own words, then come back and claim.' where link like 'https://x.com/intent/post?url=%' and description ilike '%ready-made line%'");
   }
 
+  // 2026-12-04: pause partner claims while the new partners and numbers go in (switch back on in Admin → Overview).
+  const claimPause = await q.query("insert into settings (key, value) values ('claim_pause_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (claimPause.rows.length) {
+    await q.query("insert into settings (key, value) values ('partner_claims_enabled', 'false'::jsonb) on conflict (key) do update set value = excluded.value");
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

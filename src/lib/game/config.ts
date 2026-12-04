@@ -125,6 +125,8 @@ export const DEFAULT_SETTINGS = {
   game_testers: [] as string[],
   // Master switch for Lab Escape (off = hidden for everyone, runs refused).
   runner_enabled: true,
+  // Partner GTD claims on the Claim page (off = the page shows "paused" and nobody can claim).
+  partner_claims_enabled: true,
   runner_goo_value: 10,
   runner_daily_cap: 10000,
   // Posting your Lab Escape score on X: once per UTC day.
@@ -206,17 +208,26 @@ export const COLLAB_CHAINS: Record<CollabChain, { name: string; explorer: string
   robinhood: { name: "Robinhood Chain", explorer: "https://explorer.chain.robinhood.com/address/" },
 };
 export const COLLABS: { id: string; name: string; spots: number; hold: number; color: string; chain: CollabChain; contract: string; logo: string | null }[] = [
-  { id: "wif-outlaws", name: "WIF Outlaws", spots: 70, hold: 1, color: "#ff8a3d", chain: "robinhood", contract: "0x12a4c7659a4b7c4a2870b5167c4f8b014c7fa690", logo: "/collections/wif-outlaws.jpg" },
+  { id: "wif-outlaws", name: "WIF Outlaws", spots: 120, hold: 1, color: "#ff8a3d", chain: "robinhood", contract: "0x12a4c7659a4b7c4a2870b5167c4f8b014c7fa690", logo: "/collections/wif-outlaws.jpg" },
   { id: "normies", name: "Normies", spots: 70, hold: 1, color: "#7ec8ff", chain: "ethereum", contract: "0x9eb6e2025b64f340691e424b7fe7022ffde12438", logo: "/collections/normies.jpg" },
-  { id: "enter-the-anime", name: "Enter The Anime", spots: 50, hold: 2, color: "#ff5fa2", chain: "robinhood", contract: "0x08a72b0ad0ab7ffd1599d4b5a1b6373126ad0f68", logo: "/collections/enter-the-anime.avif" },
-  { id: "syndicate", name: "Syndicate", spots: 50, hold: 2, color: "#a78bfa", chain: "robinhood", contract: "0x88a85ef2c2fc428c2d22446572edf8622d6e4a96", logo: "/collections/syndicate.avif" },
-  { id: "ccff00", name: "CCFF00", spots: 120, hold: 2, color: "#ccff00", chain: "robinhood", contract: "0x505a22ffed8d37ebe580ffd98d2cdb0021189146", logo: "/collections/ccff00.svg" },
+  { id: "enter-the-anime", name: "Enter The Anime", spots: 90, hold: 1, color: "#ff5fa2", chain: "robinhood", contract: "0x08a72b0ad0ab7ffd1599d4b5a1b6373126ad0f68", logo: "/collections/enter-the-anime.avif" },
+  // Cut to 31 on 2026-12-04 (6 claimed, 25 left).
+  { id: "syndicate", name: "Syndicate", spots: 31, hold: 1, color: "#a78bfa", chain: "robinhood", contract: "0x88a85ef2c2fc428c2d22446572edf8622d6e4a96", logo: "/collections/syndicate.avif" },
+  { id: "ccff00", name: "CCFF00", spots: 220, hold: 1, color: "#ccff00", chain: "robinhood", contract: "0x505a22ffed8d37ebe580ffd98d2cdb0021189146", logo: "/collections/ccff00.svg" },
   { id: "suited-ape-society", name: "Suited Ape Society", spots: 50, hold: 1, color: "#c9a26b", chain: "robinhood", contract: "0xe638f58c87258ece6c0eddc46f70327663635c69", logo: "/collections/suited-ape-society.avif" },
-  { id: "soul-club", name: "Soul Club", spots: 70, hold: 2, color: "#5eead4", chain: "robinhood", contract: "0xd6889961584a42dc5d8196bd82a4c6d0f2b684c5", logo: "/collections/soul-club.jpg" },
+  { id: "soul-club", name: "Soul Club", spots: 85, hold: 1, color: "#5eead4", chain: "robinhood", contract: "0xd6889961584a42dc5d8196bd82a4c6d0f2b684c5", logo: "/collections/soul-club.jpg" },
   { id: "blokyz", name: "Blokyz", spots: 70, hold: 1, color: "#60a5fa", chain: "ethereum", contract: "0x86ffb7988913e85a5a07d459a5165ab1273cfe62", logo: "/collections/blokyz.jpg" },
-  { id: "companion", name: "Companions", spots: 70, hold: 2, color: "#f472b6", chain: "robinhood", contract: "0x9224ab1dac093a8062119457c94a6c439e595a4c", logo: "/collections/companion.avif" },
+  { id: "companion", name: "Companions", spots: 110, hold: 1, color: "#f472b6", chain: "robinhood", contract: "0x9224ab1dac093a8062119457c94a6c439e595a4c", logo: "/collections/companion.avif" },
+  { id: "hood-vandalz", name: "Hood Vandalz", spots: 50, hold: 1, color: "#f87171", chain: "robinhood", contract: "0x05780625aec3b8dd36f1260c05d6d43d8040feab", logo: "/collections/hood-vandalz.avif" },
+  { id: "onchain-hoodies", name: "OnChainHoodies", spots: 100, hold: 1, color: "#34d399", chain: "robinhood", contract: "0x9ec6c5b9f572a9b02138e553bc5f5882da735f45", logo: "/collections/onchain-hoodies.avif" },
+  { id: "clay-stonkz", name: "Clay StonKz", spots: 50, hold: 1, color: "#fbbf24", chain: "robinhood", contract: "0xde0acefc89d4cf5f4ce45a4fb8a51aa355091b44", logo: "/collections/clay-stonks.jpg" },
+  { id: "tmo", name: "TMO", spots: 70, hold: 1, color: "#818cf8", chain: "robinhood", contract: "0x0d58589536f442da1c192c89232448c23d8b41bb", logo: "/collections/tmo.jpg" },
+  { id: "vamps", name: "Vamps", spots: 50, hold: 1, color: "#ef4444", chain: "robinhood", contract: "0x93a3ecadfe057b695fe3a98bbd4fd3e4557ca55d", logo: "/collections/vamps.jpg" },
+  // No contract found yet: checked by hand in Admin → Review.
+  { id: "zero-to-hero", name: "Zero to Hero", spots: 50, hold: 1, color: "#22d3ee", chain: "robinhood", contract: "", logo: null },
+  { id: "vaultlings", name: "Vaultlings", spots: 70, hold: 1, color: "#a3e635", chain: "robinhood", contract: "0x23708e501cbeaa92f45183197c673fdabf993484", logo: "/collections/vaultlings.jpg" },
 ];
 /** Blurred "coming soon" partner cards after the live ones. */
-export const COLLABS_COMING_SOON = 6;
+export const COLLABS_COMING_SOON = 4;
 /** The claim announcement players like, repost and comment on. Empty: the profile, and any post tagging us counts. */
 export const CLAIM_POST = "https://x.com/thenottiesworld/status/2127765105094127996";

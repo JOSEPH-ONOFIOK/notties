@@ -11,7 +11,7 @@ import "@/app/(game)/claim/retro.css";
 const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"], variable: "--font-r98-pixel", display: "swap" });
 const body = VT323({ weight: "400", subsets: ["latin"], variable: "--font-r98-body", display: "swap" });
 
-type Board = { collabs: CollabView[]; progress: CollabProgress | null; mine: MyClaim; claimPost: string; post: PostPreview | null };
+type Board = { collabs: CollabView[]; progress: CollabProgress | null; mine: MyClaim; claimPost: string; post: PostPreview | null; paused: boolean };
 
 const CHAIN: Record<string, string> = { ethereum: "ETH", robinhood: "RH CHAIN" };
 const FOLLOW = "https://x.com/intent/follow?screen_name=thenottiesworld";
@@ -119,11 +119,13 @@ function ringPos(k: number, count: number, r: number, offset: number) {
 }
 
 function Radar({ collabs, soon, hot, picked, onPick }: { collabs: CollabView[]; soon: number; hot: string | null; picked: string | null; onPick: (id: string) => void }) {
-  const inner = collabs.slice(0, Math.min(4, Math.floor(collabs.length / 2)));
+  // Roughly 40% on the inner ring; tiles shrink a little as the rings fill up.
+  const inner = collabs.slice(0, Math.max(1, Math.min(7, Math.round(collabs.length * 0.38))));
   const outer = collabs.slice(inner.length);
+  const tile = collabs.length > 12 ? 12.5 : 15;
   const rings = [
-    { items: inner, r: 23, size: 15, cls: "r98-ring-cw", offset: -Math.PI / 2 },
-    { items: outer, r: 40, size: 15, cls: "r98-ring-ccw", offset: -Math.PI / 2 + 0.35 },
+    { items: inner, r: 23, size: tile, cls: "r98-ring-cw", offset: -Math.PI / 2 },
+    { items: outer, r: 40, size: tile, cls: "r98-ring-ccw", offset: -Math.PI / 2 + 0.35 },
   ];
   const paused = !!hot || !!picked;
   const pickedC = collabs.find((c) => c.id === picked);
@@ -222,7 +224,7 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
   const mine = board.mine;
   const mineCollab = board.collabs.find((c) => c.id === mine?.collab_id);
   const current = board.collabs.find((c) => c.id === open) ?? null;
-  const canClaim = (c: CollabView) => !mine && c.left > 0 && !suspended;
+  const canClaim = (c: CollabView) => !board.paused && !mine && c.left > 0 && !suspended;
 
   // Pick a community: the orbit spins, its logo flies to the centre, then the wizard opens.
   function pick(id: string) {
@@ -278,6 +280,13 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
               <Bar pct={(totalTaken / totalSpots) * 100} />
             </div>
           </div>
+
+          {board.paused && (
+            <div className="r98-raised mt-4 flex items-center gap-3 p-3">
+              <span className="r98-pixel r98-blink bg-black px-2 py-1 text-[10px] text-[#ffd166]">⏸ PAUSED</span>
+              <span className="text-[19px]">Claims are paused right now. Check back soon.</span>
+            </div>
+          )}
 
           {mine && mineCollab && (
             <div className="r98-raised mt-4 flex flex-wrap items-center gap-3 p-3">
@@ -344,7 +353,7 @@ export function ClaimBoard({ initial, handle, comingSoon, suspended }: { initial
           </div>
         </div>
         <div className="flex gap-2 border-t-2 border-black bg-[#262b1b] px-3 py-1 text-[17px] text-[#b3baa3]">
-          <span className="flex-1">{suspended ? "Account under review" : mine ? "GTD claimed" : "Ready"}</span>
+          <span className="flex-1">{suspended ? "Account under review" : board.paused ? "Claims paused" : mine ? "GTD claimed" : "Ready"}</span>
           <span>@{handle}</span>
         </div>
       </div>

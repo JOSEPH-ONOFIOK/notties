@@ -1,7 +1,7 @@
 import "server-only";
 import { GameError, query, withTx, type Q } from "../db";
 import { CLAIM_POST, COLLAB_CHAINS, COLLABS } from "./config";
-import { requireActive } from "./core";
+import { getSettings, requireActive } from "./core";
 import { nftBalance } from "./holdings";
 import { sendMail } from "./mail";
 import { postPreview, verifyClaimComment } from "../xpost";
@@ -44,7 +44,7 @@ export async function collabBoard(userId: string) {
     const taken = Math.min(n[c.id] ?? 0, c.spots);
     return { ...c, taken, left: c.spots - taken };
   });
-  return { collabs, progress: prog.rows[0] ?? null, mine: (mine.rows[0] ?? null) as MyClaim, claimPost: CLAIM_POST, post };
+  return { collabs, progress: prog.rows[0] ?? null, mine: (mine.rows[0] ?? null) as MyClaim, claimPost: CLAIM_POST, post, paused: (await getSettings()).partner_claims_enabled === false };
 }
 
 const downMsg = (c: Collab) => `We couldn't reach ${COLLAB_CHAINS[c.chain].name} just now. Try again in a minute.`;
@@ -63,6 +63,7 @@ type Step = { step: "wallet"; collab: string; wallet: string } | { step: "follow
 
 /** Move the player one step through the claim. Returns the fresh board (and an error message to show, if any). */
 export async function collabStep(userId: string, handle: string, s: Step) {
+  if ((await getSettings()).partner_claims_enabled === false) throw new GameError("Claims are paused right now. Check back soon.", 503);
   const done = (await query("select 1 from collab_claims where user_id = $1 and status <> 'rejected'", [userId])).rows.length > 0;
   if (done) throw new GameError("You already claimed your GTD free mint.");
   const row = (await query<CollabProgress>("select collab_id, wallet, followed, liked, reposted, comment_link from collab_progress where user_id = $1", [userId])).rows[0];
