@@ -53,13 +53,9 @@ const PROFILE = "https://x.com/thenottiesworld";
 const LOGIN = "/api/x/login?next=/claim";
 
 function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+  // First letters of the capitalised words: "Zero to Hero" → ZH.
+  const caps = name.split(/\s+/).filter((w) => /^[A-Z0-9]/.test(w)).map((w) => w[0]);
+  return (caps.length ? caps : [name[0]]).slice(0, 2).join("").toUpperCase();
 }
 
 function Logo({ c, size }: { c: CollabView; size: number }) {
