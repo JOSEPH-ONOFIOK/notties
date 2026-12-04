@@ -1233,6 +1233,28 @@ export async function SEED(q: Q) {
     await q.query("insert into settings (key, value) values ('partner_claims_enabled', 'true'::jsonb) on conflict (key) do update set value = excluded.value");
   }
 
+  // 2026-12-04: new claim post. Like + retweet + comment missions (12h; the comment needs its link and an admin
+  // approval) and a letter to everyone.
+  const post12 = await q.query("insert into settings (key, value) values ('post12_missions_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (post12.rows.length) {
+    const post = "https://x.com/thenottiesworld/status/2128862610670195041";
+    for (const [id, title, description, verify, hint] of [
+      ["like_post12", "Like today's post", "Like our newest post on X.", "link", null],
+      ["rt_post12", "Retweet today's post", "Retweet our newest post on X.", "link", null],
+      ["comment_post12", "Comment on today's post", "Drop a comment on our newest post on X, then paste the link to your comment and tap Verify. We check it and release your $NOTTIES.", "manual", "Link to your comment on X"],
+    ]) {
+      await q.query(
+        "insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at, proof_hint) values ($1,$2,$3,150,'once',$4,$5,1,true, now(), now() + interval '12 hours', $6) on conflict (id) do nothing",
+        [id, title, description, verify, post, hint],
+      );
+    }
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', 'New timed missions are live', 'Like, retweet and comment on our newest post. 150 $NOTTIES each. Complete them quick before the 12 hour timer is up. Holding a partner NFT? This is also the post for your GTD claim on the Claim page.', now(), 'bc:post12:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
