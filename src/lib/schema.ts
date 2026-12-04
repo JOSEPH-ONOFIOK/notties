@@ -214,6 +214,9 @@ alter table collab_claims alter column user_id drop not null;
 alter table collab_claims add column if not exists x_handle text;
 alter table collab_claims add column if not exists comment_link text;
 create index if not exists collab_claims_handle_idx on collab_claims (lower(x_handle));
+-- True when the claim was made signed in with that X account (proven owner). Unverified claims on a username
+-- can be replaced by the real owner signing in.
+alter table collab_claims add column if not exists verified boolean not null default false;
 -- Where each player is in the partner claim steps (wallet → follow → like + repost → comment).
 create table if not exists collab_progress (
   user_id bigint primary key references users(id),
@@ -1216,6 +1219,12 @@ export async function SEED(q: Q) {
   const handles = await q.query("insert into settings (key, value) values ('collab_handles_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
   if (handles.rows.length) {
     await q.query("update collab_claims c set x_handle = u.x_username from users u where u.id = c.user_id and c.x_handle is null");
+  }
+
+  // 2026-12-04: claims made before the no-sign-in change were all made signed in with X, so they're verified.
+  const verifiedOld = await q.query("insert into settings (key, value) values ('collab_verified_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (verifiedOld.rows.length) {
+    await q.query("update collab_claims set verified = true where user_id is not null and comment_link is null");
   }
 
   for (const t of TASKS) {

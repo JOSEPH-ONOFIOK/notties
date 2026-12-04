@@ -49,6 +49,8 @@ function useDone(): Done | null {
 const CHAIN: Record<string, string> = { ethereum: "ETH", robinhood: "RH CHAIN" };
 const FOLLOW = "https://x.com/intent/follow?screen_name=thenottiesworld";
 const PROFILE = "https://x.com/thenottiesworld";
+// Sign in with X and come straight back to the Claim page.
+const LOGIN = "/api/x/login?next=/claim";
 
 function initials(name: string) {
   return name
@@ -247,7 +249,7 @@ function Radar({ collabs, soon, hot, picked, onPick }: { collabs: CollabView[]; 
   );
 }
 
-export function ClaimBoard({ initial, comingSoon }: { initial: Board; comingSoon: number }) {
+export function ClaimBoard({ initial, comingSoon, signedIn = null }: { initial: Board; comingSoon: number; signedIn?: string | null }) {
   const [board, setBoard] = useState(initial);
   const [open, setOpen] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
@@ -386,15 +388,15 @@ export function ClaimBoard({ initial, comingSoon }: { initial: Board; comingSoon
         </div>
       </div>
 
-      {current && <Wizard key={current.id} c={current} board={board} setBoard={setBoard} onClose={close} />}
+      {current && <Wizard key={current.id} c={current} board={board} setBoard={setBoard} signedIn={signedIn} onClose={close} />}
     </div>
   );
 }
 
-function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; setBoard: (b: Board) => void; onClose: () => void }) {
+function Wizard({ c, board, setBoard, signedIn, onClose }: { c: CollabView; board: Board; setBoard: (b: Board) => void; signedIn: string | null; onClose: () => void }) {
   // No sign-in: the steps live here, and the final claim re-checks everything on the server.
   const [wallet, setWallet] = useState("");
-  const [handle, setHandle] = useState("");
+  const [handle, setHandle] = useState(signedIn ?? "");
   const [walletOk, setWalletOk] = useState(false);
   const [followed, setFollowed] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -492,7 +494,18 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                         checkWallet();
                       }}
                     >
-                      <input className="r98-input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@your X username" spellCheck={false} autoComplete="off" autoCapitalize="none" />
+                      {signedIn ? (
+                        <div className="r98-sunken px-3 py-1.5 text-[19px]">
+                          <span className="text-[#cdff00]">✔</span> Signed in with X as <b className="font-normal text-[#cdff00]">@{signedIn}</b>
+                        </div>
+                      ) : (
+                        <>
+                          <input className="r98-input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@your X username" spellCheck={false} autoComplete="off" autoCapitalize="none" />
+                          <a href={LOGIN} className="self-start text-[17px] text-[#cdff00] underline">
+                            or sign in with X instead
+                          </a>
+                        </>
+                      )}
                       <input className="r98-input" value={wallet} onChange={(e) => setWallet(e.target.value)} placeholder="0x… wallet that holds it" spellCheck={false} autoComplete="off" />
                       <button className="r98-btn self-start" disabled={!wallet.trim() || !handle.trim() || !!busy}>
                         {busy === "wallet" ? (c.contract ? "Scanning…" : "Saving…") : "Check"}
@@ -569,7 +582,14 @@ function Wizard({ c, board, setBoard, onClose }: { c: CollabView; board: Board; 
                 {err && (
                   <div className="r98-raised mt-4 flex items-start gap-3 p-3" role="alert">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#c00] text-[20px] font-bold text-white">!</span>
-                    <div className="min-w-0 flex-1 text-[19px]">{err}</div>
+                    <div className="min-w-0 flex-1 text-[19px]">
+                      {err}
+                      {!signedIn && /sign in with X/i.test(err) && (
+                        <a href={LOGIN} className="r98-btn r98-go mt-2 inline-flex items-center">
+                          Sign in with X
+                        </a>
+                      )}
+                    </div>
                   </div>
                 )}
                 <div className="mt-5 flex justify-end gap-2 border-t-2 border-black pt-3">

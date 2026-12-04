@@ -213,7 +213,7 @@ export const COLLABS: { id: string; name: string; spots: number; hold: number; c
   { id: "enter-the-anime", name: "Enter The Anime", spots: 90, hold: 1, color: "#ff5fa2", chain: "robinhood", contract: "0x08a72b0ad0ab7ffd1599d4b5a1b6373126ad0f68", logo: "/collections/enter-the-anime.avif" },
   // Cut to 31 on 2026-12-04 (6 claimed, 25 left).
   { id: "syndicate", name: "Syndicate", spots: 31, hold: 1, color: "#a78bfa", chain: "robinhood", contract: "0x88a85ef2c2fc428c2d22446572edf8622d6e4a96", logo: "/collections/syndicate.avif" },
-  { id: "ccff00", name: "CCFF00", spots: 220, hold: 1, color: "#ccff00", chain: "robinhood", contract: "0x505a22ffed8d37ebe580ffd98d2cdb0021189146", logo: "/collections/ccff00.svg" },
+  { id: "ccff00", name: "CCFF00", spots: 234, hold: 1, color: "#ccff00", chain: "robinhood", contract: "0x505a22ffed8d37ebe580ffd98d2cdb0021189146", logo: "/collections/ccff00.svg" },
   { id: "suited-ape-society", name: "Suited Ape Society", spots: 50, hold: 1, color: "#c9a26b", chain: "robinhood", contract: "0xe638f58c87258ece6c0eddc46f70327663635c69", logo: "/collections/suited-ape-society.avif" },
   { id: "soul-club", name: "Soul Club", spots: 85, hold: 1, color: "#5eead4", chain: "robinhood", contract: "0xd6889961584a42dc5d8196bd82a4c6d0f2b684c5", logo: "/collections/soul-club.jpg" },
   { id: "blokyz", name: "Blokyz", spots: 70, hold: 1, color: "#60a5fa", chain: "ethereum", contract: "0x86ffb7988913e85a5a07d459a5165ab1273cfe62", logo: "/collections/blokyz.jpg" },

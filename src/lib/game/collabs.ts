@@ -65,23 +65,39 @@ function parse(collab: string, wallet: string, handle: string) {
   return { c, w, h };
 }
 
-async function alreadyClaimed(h: string, w: string) {
-  const r = await query<{ by_handle: boolean }>(
-    `select (lower(coalesce(c.x_handle, u.x_username)) = lower($1)) as by_handle
+const SIGN_IN_HINT = "If that wasn't you, sign in with X to prove it's your account and take it back.";
+
+/**
+ * Has this wallet or X username claimed already? A signed-in owner may replace an unverified claim made with
+ * their username (someone typed it without signing in); returns that claim's id so it can be replaced.
+ */
+async function conflicts(q: Q | null, h: string, w: string, owner: boolean): Promise<string | null> {
+  const sql = `select c.id::text, c.verified, lower(c.wallet) = lower($2) as by_wallet, c.collab_id, c.wallet
        from collab_claims c left join users u on u.id = c.user_id
-      where c.status <> 'rejected' and (lower(c.wallet) = lower($2) or lower(coalesce(c.x_handle, u.x_username)) = lower($1)) limit 1`,
-    [h, w],
-  );
-  if (!r.rows.length) return;
-  throw new GameError(r.rows[0].by_handle ? `@${h} already claimed a GTD free mint.` : "That wallet already claimed a GTD free mint.");
+      where c.status <> 'rejected' and (lower(c.wallet) = lower($2) or lower(coalesce(c.x_handle, u.x_username)) = lower($1))`;
+  const rows = (q ? await q.query<{ id: string; verified: boolean; by_wallet: boolean }>(sql, [h, w]) : await query<{ id: string; verified: boolean; by_wallet: boolean }>(sql, [h, w])).rows;
+  let replace: string | null = null;
+  for (const r of rows) {
+    if (r.by_wallet) throw new GameError("That wallet already claimed a GTD free mint.");
+    if (owner && !r.verified) replace = r.id;
+    else throw new GameError(owner ? `@${h} already claimed a GTD free mint.` : `@${h} already claimed a GTD free mint. ${SIGN_IN_HINT}`, 409);
+  }
+  return replace;
+}
+
+type Session = { username: string } | null;
+
+/** Signed in with X: their username is proven and wins over whatever was typed. */
+function identify(handle: string, session: Session) {
+  return session ? session.username : handle;
 }
 
 /** Step 1: check the wallet holds the partner NFT (nothing is saved). */
-export async function checkWallet(collab: string, wallet: string, handle: string, admin: boolean) {
+export async function checkWallet(collab: string, wallet: string, handle: string, admin: boolean, session: Session = null) {
   if (!admin && (await claimsPaused())) throw new GameError("Claims are paused right now. Check back soon.", 503);
-  const { c, w, h } = parse(collab, wallet, handle);
+  const { c, w, h } = parse(collab, wallet, identify(handle, session));
   if (((await counts())[c.id] ?? 0) >= c.spots) throw new GameError(`All ${c.spots} ${c.name} spots are taken.`);
-  await alreadyClaimed(h, w);
+  await conflicts(null, h, w, !!session);
   const ok = await holds(c, w);
   if (ok === null) throw new GameError(downMsg(c), 503);
   if (!ok) throw new GameError(`This wallet doesn't hold a ${c.name} NFT.`);
@@ -90,10 +106,11 @@ export async function checkWallet(collab: string, wallet: string, handle: string
 }
 
 /** Final step: verify the comment, re-check the wallet and confirm the GTD free mint. */
-export async function claimCollab(input: { collab: string; wallet: string; handle: string; link: string }, admin: boolean) {
+export async function claimCollab(input: { collab: string; wallet: string; handle: string; link: string }, admin: boolean, session: Session = null) {
   if (!admin && (await claimsPaused())) throw new GameError("Claims are paused right now. Check back soon.", 503);
-  const { c, w, h } = parse(input.collab, input.wallet, input.handle);
-  await alreadyClaimed(h, w);
+  const { c, w, h } = parse(input.collab, input.wallet, identify(input.handle, session));
+  const owner = !!session;
+  await conflicts(null, h, w, owner);
   const post = await verifyClaimComment(String(input.link ?? ""), h, ANNOUNCEMENT_ID);
   if (!post.ok) throw new GameError(post.error);
   const ok = await holds(c, w);
@@ -104,18 +121,19 @@ export async function claimCollab(input: { collab: string; wallet: string; handl
   const auto = !!c.contract;
   await withTx(async (q) => {
     await q.query("select pg_advisory_xact_lock(hashtext('collab-claims'))");
-    const dup = await q.query(
-      "select 1 from collab_claims c left join users u on u.id = c.user_id where c.status <> 'rejected' and (lower(c.wallet) = lower($1) or lower(coalesce(c.x_handle, u.x_username)) = lower($2))",
-      [wallet, h],
-    );
-    if (dup.rows.length) throw new GameError("That wallet or X account just claimed a GTD free mint.");
+    const replace = await conflicts(q, h, wallet, owner);
+    if (replace) {
+      // The real owner signed in: drop the claim someone else made with their username.
+      const old = (await q.query<{ wallet: string; collab_id: string }>("update collab_claims set status = 'rejected', reviewed_at = now(), reviewed_by = 'replaced-by-owner' where id = $1 returning wallet, collab_id", [replace])).rows[0];
+      if (old) await q.query("delete from allowlist_entries where lower(address) = lower($1) and category = $2", [old.wallet, `collab-${old.collab_id}`]);
+    }
     if (((await counts(q))[c.id] ?? 0) >= c.spots) throw new GameError(`All ${c.spots} ${c.name} spots were just taken.`);
     // Link the claim to their Notties account when the X username plays the game.
     const user = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = lower($1) and status = 'active' limit 1", [h])).rows[0];
     await q.query(
-      `insert into collab_claims (user_id, x_handle, collab_id, wallet, comment_link, status, reviewed_at, reviewed_by)
-       values ($1, $2, $3, $4, $5, $6, ${auto ? "now()" : "null"}, ${auto ? "'chain'" : "null"})`,
-      [user?.id ?? null, h, c.id, wallet, post.link, auto ? "approved" : "pending"],
+      `insert into collab_claims (user_id, x_handle, collab_id, wallet, comment_link, status, verified, reviewed_at, reviewed_by)
+       values ($1, $2, $3, $4, $5, $6, $7, ${auto ? "now()" : "null"}, ${auto ? "'chain'" : "null"})`,
+      [user?.id ?? null, h, c.id, wallet, post.link, auto ? "approved" : "pending", owner],
     );
     if (auto) await grant(q, user?.id ?? null, c, wallet, "chain");
   });
