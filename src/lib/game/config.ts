@@ -226,8 +226,9 @@ export const COLLABS: { id: string; name: string; spots: number; hold: number; c
   // No contract found yet: checked by hand in Admin → Review.
   { id: "zero-to-hero", name: "Zero to Hero", spots: 50, hold: 1, color: "#22d3ee", chain: "robinhood", contract: "", logo: null },
   { id: "vaultlings", name: "Vaultlings", spots: 70, hold: 1, color: "#a3e635", chain: "robinhood", contract: "0x23708e501cbeaa92f45183197c673fdabf993484", logo: "/collections/vaultlings.jpg" },
+  { id: "ape-hood", name: "Ape Hood", spots: 50, hold: 1, color: "#cdff00", chain: "robinhood", contract: "0x47484196a99df52bf8fe53fb664c54821c13219d", logo: "/collections/ape-hood.jpg" },
 ];
 /** Blurred "coming soon" partner cards after the live ones. */
-export const COLLABS_COMING_SOON = 4;
+export const COLLABS_COMING_SOON = 3;
 /** The claim announcement players like, repost and comment on. Empty: the profile, and any post tagging us counts. */
 export const CLAIM_POST = "https://x.com/thenottiesworld/status/2129199528851222686";
