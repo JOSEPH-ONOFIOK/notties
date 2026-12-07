@@ -231,4 +231,4 @@ export const COLLABS: { id: string; name: string; spots: number; hold: number; c
 /** Blurred "coming soon" partner cards after the live ones. */
 export const COLLABS_COMING_SOON = 3;
 /** The claim announcement players like, repost and comment on. Empty: the profile, and any post tagging us counts. */
-export const CLAIM_POST = "https://x.com/thenottiesworld/status/2129199528851222686";
+export const CLAIM_POST = "https://x.com/thenottiesworld/status/2129969234147189180";
