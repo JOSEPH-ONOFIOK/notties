@@ -18,6 +18,7 @@ import { BRAND, FACTIONS } from "@/lib/game/config";
 import type { IconType } from "react-icons";
 import { replayIntro } from "./game/IntroStory";
 import { MusicToggle } from "./game/MusicPlayer";
+import { unreadLabel, useAnnUnread } from "./game/useAnnUnread";
 
 const MAIN: { href: string; label: string; icon: IconType }[] = [
   { href: "/dashboard", label: "City", icon: TbMap2 },
@@ -103,7 +104,7 @@ export function Nav({ player, isAdmin = false, claimsOpen = false }: { player: P
               <Coin size={26} />
               <CountUp value={player.points} className="display text-sm" />
             </Link>
-            <ChatIcon latest={player.latestAnnouncement} active={path === "/chat"} />
+            <ChatIcon ids={player.announcementIds} active={path === "/chat"} />
             <Link
               href="/mail"
               onClick={() => sfx.click()}
@@ -255,22 +256,17 @@ function ReadyDot({ at, crates }: { at: string | null | "need"; crates: number }
   return <span className="ping-ring absolute -right-0.5 -top-0.5 h-5 w-5 rounded-full border-[3px] border-black bg-[#ff5d4d]" />;
 }
 
-/** Chat & announcements button; a red dot means an announcement you haven't opened yet. */
-function ChatIcon({ latest, active }: { latest: number; active: boolean }) {
-  const [unseen, setUnseen] = useState(false);
+/** Chat & announcements button: glows and shows +N while there are announcements you haven't opened. */
+function ChatIcon({ ids, active }: { ids: number[]; active: boolean }) {
+  const { unread, markSeen } = useAnnUnread(ids);
   useEffect(() => {
-    let seen = 0;
-    try {
-      seen = Number(localStorage.getItem("nt_ann_seen") || 0);
-      if (active) localStorage.setItem("nt_ann_seen", String(latest));
-    } catch {}
-    const t = setTimeout(() => setUnseen(!active && latest > seen), 0);
-    return () => clearTimeout(t);
-  }, [latest, active]);
+    if (active) markSeen();
+  }, [active, markSeen]);
+  const glow = unread > 0 && !active;
   return (
-    <Link href={unseen ? "/chat?tab=announce" : "/chat"} onClick={() => sfx.click()} aria-label={unseen ? "Chat, new announcement" : "Chat"} title="Announcements & chat" className={`relative grid h-10 w-10 place-items-center rounded-full border-[3px] border-black shadow-[0_3px_0_#000] transition active:translate-y-[3px] active:shadow-none ${active ? "bg-accent text-black" : "bg-raised"}`}>
+    <Link href={glow ? "/chat?tab=announce" : "/chat"} onClick={() => sfx.click()} aria-label={glow ? `Chat, ${unread} new announcement${unread === 1 ? "" : "s"}` : "Chat"} title="Announcements & chat" className={`relative grid h-10 w-10 place-items-center rounded-full border-[3px] border-black shadow-[0_3px_0_#000] transition active:translate-y-[3px] active:shadow-none ${active || glow ? "bg-accent text-black" : "bg-raised"} ${glow ? "ann-glow" : ""}`}>
       <TbMessages size={19} strokeWidth={2.4} />
-      {unseen && <span className="ping-ring absolute -right-1 -top-1 h-4 w-4 rounded-full border-2 border-black bg-[#ff5d4d]" />}
+      {glow && <span className="display absolute -right-2 -top-2 grid h-6 min-w-6 place-items-center rounded-full border-[3px] border-black bg-[#ff5d4d] px-1 text-[11px] leading-none text-white">{unreadLabel(unread)}</span>}
     </Link>
   );
 }

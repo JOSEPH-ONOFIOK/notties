@@ -253,8 +253,10 @@ export interface PlayerView {
   crateAt: string | null | "need";
   /** Joined through a friend's link or code. */
   referred: boolean;
-  /** Id of the newest announcement (for the "new" dot on the chat icon). */
+  /** Id of the newest announcement. */
   latestAnnouncement: number;
+  /** Ids of recent announcements (for the unread count on the chat icon). */
+  announcementIds: number[];
   /** Can see Lab Escape / Gang Wars (testers only while they're in testing). */
   canPlay: boolean;
 }
@@ -323,7 +325,10 @@ export async function getPlayer(xId: string): Promise<PlayerView | null> {
     crateAt,
     referred: !!u.referred_by,
     canPlay: canPlayGame(u.x_username, settings),
-    latestAnnouncement: await (await import("./chat")).readChat("announce").then((m) => m.at(-1)?.id ?? 0).catch(() => 0),
+    ...(await (await import("./chat"))
+      .readChat("announce")
+      .then((m) => ({ latestAnnouncement: m.at(-1)?.id ?? 0, announcementIds: m.map((x) => x.id) }))
+      .catch(() => ({ latestAnnouncement: 0, announcementIds: [] as number[] }))),
   };
 }
 

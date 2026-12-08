@@ -719,3 +719,23 @@ body {
     animation: none;
   }
 }
+
+/* Announcements waiting: the chat button glows lime until they're opened. */
+@keyframes ann-glow {
+  0%,
+  100% {
+    box-shadow: 0 3px 0 #000, 0 0 0 0 rgba(205, 255, 0, 0.55);
+  }
+  50% {
+    box-shadow: 0 3px 0 #000, 0 0 18px 6px rgba(205, 255, 0, 0.75);
+  }
+}
+.ann-glow {
+  animation: ann-glow 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ann-glow {
+    animation: none;
+    box-shadow: 0 3px 0 #000, 0 0 14px 4px rgba(205, 255, 0, 0.7);
+  }
+}
