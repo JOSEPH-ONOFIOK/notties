@@ -1400,6 +1400,21 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-12-08: wallet submissions are closed; the team adds @black_luc1d's wallet by hand and confirms their GTD.
+  const lucWallet = await q.query("insert into settings (key, value) values ('black_luc1d_wallet_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (lucWallet.rows.length) {
+    const addr = "0xEF046C8554Ae15dEbd20082094d63C450405fa02";
+    const u = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = 'black_luc1d' and status = 'active' limit 1")).rows[0];
+    if (u) {
+      const w = await q.query("insert into wallets (user_id, address, is_primary, signed) values ($1, $2, true, false) on conflict (address) do nothing returning id", [u.id, addr]);
+      if (w.rows.length) {
+        await q.query("update wallets set is_primary = false where user_id = $1 and lower(address) <> lower($2)", [u.id, addr]);
+        await q.query("insert into mint_eligibility (user_id, category, phase, allocation, status) values ($1,'forge',1,1,'approved') on conflict (user_id, category) do update set status = 'approved'", [u.id]);
+        await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '✅ Your GTD spot is confirmed', 'Your Nottie is built and the team added your wallet 0xEF04…fa02. Your guaranteed free mint spot is locked. See you at mint on December 10th!', now(), 'gtd:black_luc1d') on conflict (idem_key) do nothing", [u.id]);
+      }
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
