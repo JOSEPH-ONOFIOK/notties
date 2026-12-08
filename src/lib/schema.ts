@@ -1318,6 +1318,13 @@ export async function SEED(q: Q) {
     );
   }
 
+  // 2026-12-08: close partner claims and wallet submissions (switch back on in Admin → Overview).
+  const closeAll = await q.query("insert into settings (key, value) values ('close_claims_wallets_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (closeAll.rows.length) {
+    await q.query("insert into settings (key, value) values ('partner_claims_enabled', 'false'::jsonb) on conflict (key) do update set value = excluded.value");
+    await q.query("insert into settings (key, value) values ('wallets_enabled', 'false'::jsonb) on conflict (key) do update set value = excluded.value");
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)

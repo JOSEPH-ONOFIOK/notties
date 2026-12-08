@@ -13,7 +13,28 @@ export default async function Wallet() {
   return (
     <>
       <PageTitle kicker="Wallet" title="Getaway wallet" sub="The last step. Once your Nottie is built and you've followed, liked and commented, paste your wallet here to lock your free mint." />
-      {!gate.open && wallets.length === 0 ? (
+      {gate.closed ? (
+        <div className="card mx-auto max-w-xl p-6">
+          <div className="display flex items-center gap-2 text-2xl">
+            <TbLock size={26} className="text-warn" /> Wallet submissions are closed
+          </div>
+          {wallets.length ? (
+            <>
+              <p className="mt-1 text-sm text-muted">Your wallet is saved. Nothing else to do here.</p>
+              <ul className="mt-4 space-y-2">
+                {wallets.map((w) => (
+                  <li key={w.address} className="flex items-center gap-3 rounded-xl border-2 border-accent p-3 font-mono text-xs break-all">
+                    <TbCheck size={16} className="shrink-0 text-accent" strokeWidth={3} />
+                    {w.address}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">New wallets can&apos;t be added right now.</p>
+          )}
+        </div>
+      ) : !gate.open && wallets.length === 0 ? (
         <div className="card mx-auto max-w-xl p-6">
           <div className="display flex items-center gap-2 text-2xl">
             <TbLock size={26} className="text-warn" /> Wallets open last

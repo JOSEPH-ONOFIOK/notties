@@ -127,6 +127,8 @@ export const DEFAULT_SETTINGS = {
   runner_enabled: true,
   // Partner GTD claims on the Claim page (off = the page shows "paused" and nobody can claim).
   partner_claims_enabled: true,
+  // Wallet submissions on the Wallet page (off = nobody can add a wallet; linked wallets stay).
+  wallets_enabled: true,
   runner_goo_value: 10,
   runner_daily_cap: 10000,
   // Posting your Lab Escape score on X: once per UTC day.

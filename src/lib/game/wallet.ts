@@ -115,11 +115,13 @@ export async function walletGate(userId: string, q?: Q) {
         [userId, ids],
       )).rows
     : [];
-  return { forged, tasks, open: forged && tasks.every((t) => t.done) };
+  const closed = settings.wallets_enabled === false;
+  return { forged, tasks, closed, open: !closed && forged && tasks.every((t) => t.done) };
 }
 
 async function requireWalletOpen(q: Q, userId: string) {
   const g = await walletGate(userId, q);
+  if (g.closed) throw new GameError("Wallet submissions are closed.", 403);
   if (!g.forged) throw new GameError("Build your Nottie first. Wallets open once it's assembled.");
   const left = g.tasks.filter((t) => !t.done);
   if (left.length) throw new GameError(`Finish these missions first: ${left.map((t) => t.title).join(", ")}`);
