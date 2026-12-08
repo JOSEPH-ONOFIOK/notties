@@ -1377,6 +1377,29 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-12-08: team request: build @Dextervqsm's Nottie (complete forge). Like a normal forge, but the team supplies
+  // the parts: one full recipe is gifted and consumed, so the cards they already hold stay. GTD approved + a letter.
+  const dexForge = await q.query("insert into settings (key, value) values ('dexter_forge_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (dexForge.rows.length) {
+    const u = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = 'dextervqsm' and status = 'active' limit 1")).rows[0];
+    const done = u && (await q.query("select 1 from forge_completions where user_id = $1", [u.id])).rows.length > 0;
+    if (u && !done) {
+      const saved = (await q.query<{ value: Record<string, number> }>("select value from settings where key = 'recipe'")).rows[0]?.value;
+      // Same as the game: only current card types, and Shadow / Vlad's Book are never part of it.
+      const recipe = Object.fromEntries(Object.keys(DEFAULT_SETTINGS.recipe).map((k) => [k, k === "shadow" || k === "book" ? 0 : Number(saved?.[k] ?? DEFAULT_SETTINGS.recipe[k as keyof typeof DEFAULT_SETTINGS.recipe])])) as Record<string, number>;
+      const seed = 1 + Math.floor(Math.random() * 999_999);
+      const f = (await q.query<{ id: string }>("insert into forge_completions (user_id, recipe, nottie_seed) values ($1, $2, $3) returning id::text", [u.id, JSON.stringify(recipe), seed])).rows[0];
+      for (const [type, n] of Object.entries(recipe)) {
+        if (!(n > 0)) continue;
+        await q.query("insert into fragment_ledger (user_id, type, delta, reason, ref_id, idem_key) values ($1, $2, $3, 'admin', 'Team forge', $4) on conflict (idem_key) do nothing", [u.id, type, n, `teamforge:${f.id}:${type}:in`]);
+        await q.query("insert into fragment_ledger (user_id, type, delta, reason, ref_id, idem_key) values ($1, $2, $3, 'forge', $4, $5) on conflict (idem_key) do nothing", [u.id, type, -n, f.id, `forge:${f.id}:${type}`]);
+      }
+      await q.query("insert into mint_eligibility (user_id, category, phase, allocation, status) values ($1,'forge',1,1,'approved') on conflict (user_id, category) do update set status = 'approved'", [u.id]);
+      await q.query("insert into feed (user_id, kind, data) values ($1, 'forge', $2)", [u.id, JSON.stringify({ seed })]);
+      await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '🧪 Your Nottie is built', 'The team fired up the Lab for you. Your Nottie is assembled and your GTD free mint spot is approved. See you at mint on December 10th!', now(), 'teamforge:dexter') on conflict (idem_key) do nothing", [u.id]);
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
