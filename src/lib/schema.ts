@@ -1415,6 +1415,13 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-12-08: team adds a second wallet for @IREOLUWAKITAN__ (their first one stays the main/mint wallet).
+  const ireWallet = await q.query("insert into settings (key, value) values ('ireoluwakitan_wallet2_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (ireWallet.rows.length) {
+    const u = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = 'ireoluwakitan__' and status = 'active' limit 1")).rows[0];
+    if (u) await q.query("insert into wallets (user_id, address, is_primary, signed) values ($1, '0x904f9805E6680977c433fa0Ac1F19843FB870312', false, false) on conflict (address) do nothing", [u.id]);
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
