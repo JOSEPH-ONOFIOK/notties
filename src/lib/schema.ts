@@ -1325,6 +1325,31 @@ export async function SEED(q: Q) {
     await q.query("insert into settings (key, value) values ('wallets_enabled', 'false'::jsonb) on conflict (key) do update set value = excluded.value");
   }
 
+  // 2026-12-08: mint date post (Dec 10 on OpenSea, checker tomorrow). Like + retweet + comment missions (12h; comment
+  // needs proof), an announcement and a letter. Claims are closed, so this isn't the Claim page post.
+  const post16 = await q.query("insert into settings (key, value) values ('post16_missions_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (post16.rows.length) {
+    const post = "https://x.com/thenottiesworld/status/2130333433163391271";
+    for (const [id, title, description, verify, hint] of [
+      ["like_post16", "Like the mint date post", "Like our mint date post on X.", "link", null],
+      ["rt_post16", "Retweet the mint date post", "Retweet our mint date post on X.", "link", null],
+      ["comment_post16", "Comment on the mint date post", "Drop a comment on our mint date post on X, then paste the link to your comment and tap Verify. We check it and release your $NOTTIES.", "manual", "Link to your comment on X"],
+    ]) {
+      await q.query(
+        "insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at, proof_hint) values ($1,$2,$3,150,'once',$4,$5,1,true, now(), now() + interval '12 hours', $6) on conflict (id) do nothing",
+        [id, title, description, verify, post, hint],
+      );
+    }
+    await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+      `📅 Notties mint: December 10th, only on OpenSea. The GTD checker drops tomorrow. New timed missions are live on the Mission Board: like, retweet and comment on the post for 150 $NOTTIES each (12 hours). ${post}`,
+    ]);
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', 'Mint date is set: December 10th', 'Notties mint on December 10th, only on OpenSea. The GTD checker drops tomorrow. New timed missions are live: like, retweet and comment on the mint date post for 150 $NOTTIES each. Complete them before the 12 hour timer is up.', now(), 'bc:post16:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
