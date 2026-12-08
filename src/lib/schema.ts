@@ -1350,6 +1350,19 @@ export async function SEED(q: Q) {
     );
   }
 
+  // 2026-12-08: gift one Body card to @0xcynthiaE (team request) + a letter.
+  const giftBody = await q.query("insert into settings (key, value) values ('gift_body_cynthia_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (giftBody.rows.length) {
+    const u = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = '0xcynthiae' and status = 'active' limit 1")).rows[0];
+    if (u) {
+      const ins = await q.query("insert into fragment_ledger (user_id, type, delta, reason, ref_id, idem_key) values ($1, 'body', 1, 'admin', 'Gift from the team', 'gift:body:cynthia') on conflict (idem_key) do nothing returning id", [u.id]);
+      if (ins.rows.length) {
+        await q.query("insert into inventory (user_id, type, qty) values ($1, 'body', 1) on conflict (user_id, type) do update set qty = inventory.qty + 1", [u.id]);
+        await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '🎁 A Body from the team', 'We dropped a Body card into your collection. Head to the Forge to build your Nottie.', now(), 'gift:body:cynthia') on conflict (idem_key) do nothing", [u.id]);
+      }
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
