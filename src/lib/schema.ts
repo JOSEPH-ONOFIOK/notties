@@ -1475,6 +1475,102 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-12-09: team request: remove the 79 registration wallets with 0 ETH and no transactions on Ethereum,
+  // Robinhood Chain and Base (likely throwaway wallets). Players who had another wallet get that one as their main wallet.
+  const zeroWallets = await q.query("insert into settings (key, value) values ('remove_zero_wallets_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (zeroWallets.rows.length) {
+    const list = [
+      "0xacae95939fac52181bfa0084e20ce74b508d29bc",
+      "0xfc313356e42ab1a1798ddccf7a156b7adea9e08c",
+      "0x7aa474a1d10911388eb97e99c96d8bdd4fdffcc3",
+      "0xf365acbed882bdf1452898df1582c1a450590774",
+      "0xb489217e627ac57d454007b2d866ae7c981ff5f2",
+      "0xbd3a9a033bdbce275853d7fe10bb5c6e5d14f760",
+      "0xc6b48b6d6969b3db5f778803f17c669613cab99d",
+      "0x0cc886924d3f8993f7fc9a46231e405cd321fd93",
+      "0xb2f134dd4e31768c2c3b280cab22b8db1bd884a5",
+      "0xa484bbd2236c1211d37c47813651da62c05235c0",
+      "0x7d627c0cb4693560df3fa0ff0c6255c178dd117d",
+      "0x75cd2256d5baf687cc920b6c778065289414a530",
+      "0x5fdceb2d3cabae70474e8338171e784da832c106",
+      "0x7a8b0b59e7afd5075a9623627c5a2a0a2effdb21",
+      "0xa96990b00e79d4af01c25240e51a92390126fc89",
+      "0xcf84230404eeb8533b36c1fb35041cb8bfca9d8b",
+      "0x8790b93aa35c923ae3e8a1d5e0ead3c5ac5229f9",
+      "0x7c72cfc5fd697da43766fa4569693744c9b8ca02",
+      "0x7e64ae4fa8c8398d8a7e7fabed3cd2b43549c78d",
+      "0x6a4ca87547922bf1d6c7011b50cd73e4c75d596d",
+      "0x7153069e1759f4f440a8f07780edab584ed0f318",
+      "0x173dd85eacf2a9561a59344ea88455a9a674f5e8",
+      "0x3ae05dba543bfd8b20100fd81f37bd3b1a2afaf6",
+      "0x40b5293d4d38484fda1ae8d1375cedd0bd7c3530",
+      "0xa6416a0c363d6f32c07664936a556742a1c59bf1",
+      "0x42709f35bf0553ae2076b5cf1ca29dc9cbf9c7c6",
+      "0x01779179b886523348cd0c3a626a3b4358454a68",
+      "0x2116ea9785aac404af3f162b9362eeb8a22eecaa",
+      "0x47fe916e4f991f6013b12edc9d929c6f255c1cd6",
+      "0xbc34439f8004e07f1f4d71e4cc82282806e3214f",
+      "0x4831fc93ae4fad004ee7cbe746c306cdd937dce1",
+      "0x4f402aecd5e0a7d3b387c1735e7f8baf37719e31",
+      "0xd26e433ba7cc86ed6414f1cca097fac976f830ea",
+      "0x5f28d1fc33b55b6e87bb1608b478744da1149fce",
+      "0xe00f9ea73d7a0126d1bb753f0b0137ddbb0578a0",
+      "0xe3c220bd6bffbc81e7f4c700880c01f1ab47e49a",
+      "0x4d454ef0ecc77f4561790b4c6c75d4bb8a9a33aa",
+      "0xdb2fd6c9195b8308d2a6e12e48f51d766b91ac3b",
+      "0xfb682354a153c48dabf0952571aeee91a00e1b9f",
+      "0xb18c81f8b7b5203ebb14e26435dcc2d171374924",
+      "0x0e7715522827f98eab20d1e9b057011b3950e212",
+      "0x9abd8231d8225c3f27d6682ebad6b8be014f7244",
+      "0x46bd6d2e53c5f111b53c44c43d919a21e93a2d77",
+      "0x4ffe145fe656121d81e62302b15d784eb217ed6c",
+      "0xfd8d169ff84819d7c3ea202c1b028bfabfda5d4e",
+      "0x8c2f3ee671b2dad3e66c36c68eb2f2faf360dbd5",
+      "0x657bf8afcde12afa66d80b5bb72adf5cf4c44288",
+      "0x8d884e5f7f56c916068c92e84297a58ca060417b",
+      "0xed0f97d07178b4db2243e83875e866de33de59fe",
+      "0xf7e743d103f1e9d60a9dd5c2a1531c66ed254128",
+      "0x2221eabd3289e0cf3749b908bd93ffc393f5b695",
+      "0x19646859d4134cd47796598892f2c523d42cc3c6",
+      "0x262282f17f65f6d848edbcdca03de0d6dfcfa8a4",
+      "0x10e6b2f2bd78438f80afd4d74ab99af387ffb3d4",
+      "0x39c2d957de10ed14ab36cf57e9a7d188838f97b6",
+      "0x61f2dac70e4a45c3e45124dd174b88fdb9470aa1",
+      "0x126f353d7f3e258bb8d64181e4f31f33c832d401",
+      "0x1f25cf2bc8d0bf2e2a089fdcd0a0bf9ac8a2e549",
+      "0x6cbadeb7a4c52a933bb234b328330f5a4ac6df87",
+      "0x690c0ed67cbf98861b7793185afecc714c4b5892",
+      "0x8ca18594af320e95116fb67a9ccf8370ff2bf3bd",
+      "0x6f4b337cc43e5863cdc1a8efe972360535ba8776",
+      "0xbbae88ede19370f5196985aad60dd1fe264d34b5",
+      "0x5f8e36487319f1ce75c102f6fe3d4536c9f434fb",
+      "0xe5895f9b1c83b11d4818669fe7f3269d7adc97f7",
+      "0x52e91b5fc8d0412fb1c36bd4861e65dc4ad7fbe6",
+      "0x47c2054e40557ab52f0dce699a2a50d7d798e3fe",
+      "0x0ed390e51df3ba97fa22b15d4f81a204fb4bd166",
+      "0x32075a62810e83413dca91f7a44d91d78bc3cfd4",
+      "0x85771b6c9987bc3d6ff50084a76fa63db2d64eeb",
+      "0x214a581ec17e0141ec549f94b8a66b9834388caf",
+      "0x147ab9abd502caa5119aed66e3d9e00cad5f5ba6",
+      "0x255bc17d2a7ac79f6ea24363941cc8b26e269165",
+      "0xdcb2bc3d721de2fbef2df64b2a73dfb89bec8952",
+      "0x3fc3ed0f8bcfd82797d25220fb638c7490f92205",
+      "0xd6a23b5b1f567ba1b543ad85ab1070d23ce1e7a0",
+      "0xb5bf9ac1d9b39685fad850554db716ad15fef7bf",
+      "0x804c43ed073ae70be7e5b4a79de23fe61bb6f702",
+      "0x8365a3c40f5518f3afc83c4565288d0b9874c6fb",
+    ];
+    const gone = await q.query<{ user_id: string }>("delete from wallets where lower(address) = any($1::text[]) returning user_id::text", [list]);
+    const users = [...new Set(gone.rows.map((r) => r.user_id))];
+    if (users.length)
+      await q.query(
+        `update wallets w set is_primary = true where w.id in (
+           select distinct on (user_id) id from wallets where user_id = any($1::bigint[]) order by user_id, verified_at desc)
+         and not exists (select 1 from wallets p where p.user_id = w.user_id and p.is_primary)`,
+        [users],
+      );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
