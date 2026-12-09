@@ -1422,6 +1422,19 @@ export async function SEED(q: Q) {
     if (u) await q.query("insert into wallets (user_id, address, is_primary, signed) values ($1, '0x904f9805E6680977c433fa0Ac1F19843FB870312', false, false) on conflict (address) do nothing", [u.id]);
   }
 
+  // 2026-12-09: gift one Body card to @FredricksOG (team request) + a letter.
+  const giftFred = await q.query("insert into settings (key, value) values ('gift_body_fredricks_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (giftFred.rows.length) {
+    const u = (await q.query<{ id: string }>("select id::text from users where lower(x_username) = 'fredricksog' and status = 'active' limit 1")).rows[0];
+    if (u) {
+      const ins = await q.query("insert into fragment_ledger (user_id, type, delta, reason, ref_id, idem_key) values ($1, 'body', 1, 'admin', 'Gift from the team', 'gift:body:fredricks') on conflict (idem_key) do nothing returning id", [u.id]);
+      if (ins.rows.length) {
+        await q.query("insert into inventory (user_id, type, qty) values ($1, 'body', 1) on conflict (user_id, type) do update set qty = inventory.qty + 1", [u.id]);
+        await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '🎁 A Body from the team', 'We dropped a Body card into your collection. Head to the Forge to build your Nottie.', now(), 'gift:body:fredricks') on conflict (idem_key) do nothing", [u.id]);
+      }
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
