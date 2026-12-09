@@ -1435,6 +1435,46 @@ export async function SEED(q: Q) {
     }
   }
 
+  // 2026-12-09: wallet submissions are closed, so players posted their wallets in live chat. The team adds the 19 that
+  // weren't linked yet. Built a Nottie: GTD confirmed letter. Not yet: wallet saved, build your Nottie to lock a spot.
+  const chatWallets = await q.query("insert into settings (key, value) values ('chat_wallets_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (chatWallets.rows.length) {
+    for (const [name, addr] of [
+      ["GGorje85", "0x67dd274cb4d4FC95Cfc7eC098EfA202fA09fea59"],
+      ["Time24hofficial", "0x156d89db453Aa8C6A65a8dd76119A79Bb6F507DD"],
+      ["Doughknoot", "0x127A07db265D5618E94cB3BE2DF8DBE5cBEf7Bd6"],
+      ["TrunksonX", "0xc8B119661727e25b1b87Bc33555Bc862B152cD37"],
+      ["linlin39139", "0xc45a9D23d2f7687B8a82A2DfAD47EB40e8A9b4d4"],
+      ["0xAwi", "0xdc2EEbf8012AAdce36E1Ae4E614Adc027918456D"],
+      ["deanhollis99", "0x0ee4f619c0Dd2634b2A2A9c8Bd22e78024e94792"],
+      ["AnggiBinance96", "0x75CD2256d5bAF687cC920b6c778065289414a530"],
+      ["Ten_zama", "0x9d7677078A6b134D8D8f99BEE4a8B00b1a26DEBf"],
+      ["rosewestern205", "0x5290220F6c834734B974bDDA379d262550316Bef"],
+      ["nintenc010", "0x65719E6A8341DC49c4C6a3e539F88fE221B70b75"],
+      ["ayothagoaat", "0x799B13992f1d5C1A0D4FA7eF00C317AbA599a977"],
+      ["natan00902371", "0x84CF1f30b0606b5e27BCE8B63555D29D2e61e472"],
+      ["Deanrado", "0x572CE9d826F6e6bd287805216f0C1Fc80d412796"],
+      ["FredricksOG", "0x3FE515Cb12F02f12BA012135E73F0D2FA1AE3752"],
+      ["larhlarhhh", "0x573b0FF557Fa90037EE40331b874C4A6BDB48B67"],
+      ["mariusloptv", "0xf98b517Ab98A6608B3415d115D80B484619d27E5"],
+      ["JoshOla0", "0xee3cF297ccb9c0Aea936c8135FAB0238735AF57f"],
+      ["ULBFixed", "0x3f286cC85F53d1fb7Fe9Ada4Abd030f01ee45228"],
+    ]) {
+      const u = (await q.query<{ id: string; forged: boolean }>("select id::text, exists (select 1 from forge_completions f where f.user_id = users.id) as forged from users where lower(x_username) = lower($1) and status = 'active' limit 1", [name])).rows[0];
+      if (!u) continue;
+      const primary = !(await q.query("select 1 from wallets where user_id = $1 and is_primary", [u.id])).rows.length;
+      const w = await q.query("insert into wallets (user_id, address, is_primary, signed) values ($1, $2, $3, false) on conflict (address) do nothing returning id", [u.id, addr, primary]);
+      if (!w.rows.length) continue;
+      const short = `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+      if (u.forged) {
+        await q.query("insert into mint_eligibility (user_id, category, phase, allocation, status) values ($1,'forge',1,1,'approved') on conflict (user_id, category) do update set status = 'approved'", [u.id]);
+        await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '✅ Your GTD spot is confirmed', $2, now(), $3) on conflict (idem_key) do nothing", [u.id, `Your Nottie is built and the team added the wallet you posted in chat (${short}). Your guaranteed free mint spot is locked. See you at mint on December 10th!`, `chatwallet:${u.id}`]);
+      } else {
+        await q.query("insert into mail (user_id, kind, title, body, claimed_at, idem_key) values ($1, 'system', '👛 Your wallet is saved', $2, now(), $3) on conflict (idem_key) do nothing", [u.id, `The team added the wallet you posted in chat (${short}). Build your Nottie in the Forge to lock your GTD free mint spot.`, `chatwallet:${u.id}`]);
+      }
+    }
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
