@@ -1571,6 +1571,31 @@ export async function SEED(q: Q) {
       );
   }
 
+  // 2026-12-09: "live on OpenSea, mint tomorrow" post. Like + retweet + comment missions (12h; comment needs proof),
+  // an announcement and a letter.
+  const post17 = await q.query("insert into settings (key, value) values ('post17_missions_v1', 'true'::jsonb) on conflict (key) do nothing returning key");
+  if (post17.rows.length) {
+    const post = "https://x.com/thenottiesworld/status/2130687432404127998";
+    for (const [id, title, description, verify, hint] of [
+      ["like_post17", "Like today's post", "Like our newest post on X.", "link", null],
+      ["rt_post17", "Retweet today's post", "Retweet our newest post on X.", "link", null],
+      ["comment_post17", "Comment on today's post", "Drop a comment on our newest post on X, then paste the link to your comment and tap Verify. We check it and release your $NOTTIES.", "manual", "Link to your comment on X"],
+    ]) {
+      await q.query(
+        "insert into tasks (id, title, description, points, kind, verify, link, sort, active, starts_at, ends_at, proof_hint) values ($1,$2,$3,150,'once',$4,$5,1,true, now(), now() + interval '12 hours', $6) on conflict (id) do nothing",
+        [id, title, description, verify, post, hint],
+      );
+    }
+    await q.query("insert into chat_messages (channel, user_id, author, body) values ('announce', null, 'The Notties', $1)", [
+      `🌊 The Notties are officially live on OpenSea: 5,760 troublemakers, one home. Mint is tomorrow. https://opensea.io/collection/thenotties New timed missions on the Mission Board: like, retweet and comment on today's post for 150 $NOTTIES each (12 hours). ${post}`,
+    ]);
+    await q.query(
+      `insert into mail (user_id, kind, title, body, claimed_at, idem_key)
+       select id, 'system', 'The Notties are live on OpenSea', 'Our collection page is live on OpenSea and mint is tomorrow. New timed missions are live: like, retweet and comment on today''s post for 150 $NOTTIES each. Complete them before the 12 hour timer is up.', now(), 'bc:post17:' || id
+         from users where status = 'active' on conflict (idem_key) do nothing`,
+    );
+  }
+
   for (const t of TASKS) {
     await q.query(
       `insert into tasks (id, title, description, points, kind, verify, link, sort)
